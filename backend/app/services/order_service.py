@@ -19,6 +19,15 @@ from app.services.cart_service import recover_stale_checkout_lock
 from app.database import mongodb
 
 
+def _as_utc_datetime(value):
+    """Normalize MongoDB datetimes (aware or naive) to aware UTC."""
+    if value is None:
+        return None
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
+
+
 def validate_order_budget(total_amount: float, user: dict):
     budget = user.get("budget")
 
@@ -293,7 +302,9 @@ def confirm_high_value_order(user: dict, confirmation_id: str):
         )
 
     existing_token = preview.get("high_value_confirmation_token")
-    existing_expiry = preview.get("high_value_confirmation_expires_at")
+    existing_expiry = _as_utc_datetime(
+        preview.get("high_value_confirmation_expires_at")
+    )
     if (
         existing_token
         and existing_expiry
@@ -308,8 +319,15 @@ def confirm_high_value_order(user: dict, confirmation_id: str):
         }
 
     token = str(uuid4())
+    preview_expires_at = _as_utc_datetime(preview.get("expires_at"))
+    if preview_expires_at is None:
+        raise HTTPException(
+            status_code=400,
+            detail="Order preview has no valid expiry. Please preview again."
+        )
+
     token_expires_at = min(
-        preview["expires_at"],
+        preview_expires_at,
         now + timedelta(minutes=5)
     )
 
@@ -406,7 +424,9 @@ def place_order(
 
     if confirmation["total_amount"] > 2000:
         stored_token = confirmation.get("high_value_confirmation_token")
-        token_expiry = confirmation.get("high_value_confirmation_expires_at")
+        token_expiry = _as_utc_datetime(
+            confirmation.get("high_value_confirmation_expires_at")
+        )
         if (
             not high_value_confirmation_token
             or stored_token != high_value_confirmation_token
