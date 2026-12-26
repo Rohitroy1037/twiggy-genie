@@ -39,15 +39,12 @@ class SignupRequest(BaseModel):
     city: str = Field(min_length=2, max_length=100)
     budget: float = Field(default=500, gt=0)
 
-    @classmethod
-    def __get_validators__(cls):
-        yield from super().__get_validators__()
-
+    @field_validator("email")
     @classmethod
     def validate_email(cls, value):
         import re
         normalized = value.strip().lower()
-        if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", normalized):
+        if not re.fullmatch(r"[^@\\s]+@[^@\\s]+\\.[^@\\s]+", normalized):
             raise ValueError("A valid email address is required")
         return normalized
 
