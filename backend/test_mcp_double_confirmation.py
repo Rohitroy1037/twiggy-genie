@@ -178,11 +178,22 @@ async def main():
             # STEP 5: Second explicit confirmation
             print("\n[5] Sending second explicit confirmation...")
 
+            token_result = await session.call_tool(
+                "confirm_high_value_order",
+                {"confirmation_id": confirmation_id}
+            )
+            if token_result.isError:
+                raise AssertionError(
+                    "Second confirmation token could not be issued"
+                )
+            token_data = json.loads(get_response_text(token_result))
+            second_token = token_data["high_value_confirmation_token"]
+
             second_result = await session.call_tool(
                 "place_order",
                 {
                     "confirmation_id": confirmation_id,
-                    "additional_confirmation": True
+                    "high_value_confirmation_token": second_token
                 }
             )
 
@@ -206,7 +217,7 @@ async def main():
                 "place_order",
                 {
                     "confirmation_id": confirmation_id,
-                    "additional_confirmation": True
+                    "high_value_confirmation_token": second_token
                 }
             )
 
