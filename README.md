@@ -375,22 +375,18 @@ Some areas that can be improved in future versions include:
 
 ## Submission Checklist
 
-Before submitting or deploying the project, verify the following:
+Before submitting or deploying the project, verify each item against the current deployment and latest code.
 
-- [x] All environment variables are configured correctly.
-- [x] API keys, JWT secrets, and database credentials are not committed to Git.
-- [x] MongoDB Atlas connection is working.
-- [x] FastAPI health endpoint is responding correctly.
-- [x] MCP server is accessible through its deployed endpoint.
-- [x] MCP authentication has been tested.
-- [x] All nine MCP tools are registered; live remote MCP authentication and tool execution must be verified before submission.
-- [x] Frontend and backend are communicating correctly.
-- [x] Restaurant discovery and menu filtering have been tested.
-- [x] Cart operations have been tested.
-- [x] Order preview and confirmation flow have been tested.
-- [x] Order tracking and cancellation have been tested.
-- [ ] Fresh 40-intent evaluation completed against the latest code and results reviewed.
-- [ ] Verified production deployment URLs have been added to this README.
+- [x] Local order regression suite passed on the current code.
+- [x] Local offline API and MCP assertions passed on the current code.
+- [x] All nine MCP tools are registered in the backend.
+- [ ] Verify production environment variables and secret handling.
+- [ ] Verify the deployed FastAPI health endpoint.
+- [ ] Verify remote MCP authentication and execute all nine tools.
+- [ ] Verify frontend-to-backend communication in the deployed environment.
+- [ ] Complete a fresh 40-intent evaluation against the latest code and review failures.
+- [ ] Add verified production deployment URLs.
+- [ ] Complete a final end-to-end walkthrough, including high-value double confirmation and order lifecycle.
 
 ## Conclusion
 
