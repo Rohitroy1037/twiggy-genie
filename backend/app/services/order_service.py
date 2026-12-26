@@ -347,7 +347,8 @@ def confirm_high_value_order(user: dict, confirmation_id: str):
 def place_order(
     user: dict,
     confirmation_id: str,
-    high_value_confirmation_token: str | None = None
+    high_value_confirmation_token: str | None = None,
+    additional_confirmation: bool | None = None
 ):
     db = get_database()
     user_id = user["user_id"]
