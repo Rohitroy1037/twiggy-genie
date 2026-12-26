@@ -580,12 +580,23 @@ export default function Home() {
     }
 
     run(async () => {
+      let highValueToken = null;
+
+      if (big) {
+        const confirmation = await api(
+          "/api/orders/confirm-high-value",
+          "POST",
+          { confirmation_id: preview.confirmation_id }
+        );
+        highValueToken = confirmation.high_value_confirmation_token;
+      }
+
       const data = await api(
         "/api/orders/place",
         "POST",
         {
           confirmation_id: preview.confirmation_id,
-          additional_confirmation: big,
+          high_value_confirmation_token: highValueToken,
         }
       );
 
