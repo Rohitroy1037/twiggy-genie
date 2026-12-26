@@ -255,7 +255,7 @@ The FastAPI backend provides REST endpoints for authentication, user profiles, r
 | GET    | `/api/restaurants/{id}/menu` | Retrieve a restaurant's menu.              |
 | GET    | `/api/cart`                  | Retrieve the user's cart.                  |
 | POST   | `/api/orders/preview`        | Generate an order preview.                 |
-| POST   | `/api/orders/place`          | Place an order after confirmation.         |
+| POST   | `/api/orders/confirm-high-value` | Record the separate second confirmation for orders above ₹2,000. |\n| POST   | `/api/orders/place`          | Place an order using the preview ID and, when required, second-confirmation token. |
 | GET    | `/api/orders/{id}`           | Retrieve order details.                    |
 | POST   | `/api/orders/{id}/cancel`    | Request order cancellation.                |
 | POST   | `/api/genie/chat`            | Send a conversational request to Genie.    |
@@ -272,7 +272,7 @@ Several checks are implemented to make the ordering process more reliable.
 - Dietary preferences and known allergens are considered during food recommendations.
 - The assistant must retrieve menu information before recommending actual menu items.
 - An order preview is required before placing an order.
-- Explicit user confirmation is required before an order is placed.
+- Explicit user confirmation is required before an order is placed.\n- Orders exceeding ₹2,000 require a separate authenticated confirmation request. The server issues a short-lived, user-bound token, which is required to place the order; a client-supplied boolean is not accepted as proof of the second confirmation.\n- The API runs an automatic order-status simulator. By default, it advances an eligible order one lifecycle stage after 30 seconds, checking every 15 seconds. Configure `ORDER_STATUS_STEP_SECONDS` and `ORDER_SIMULATOR_INTERVAL_SECONDS` to change these intervals.
 - Orders exceeding ₹2,000 require an additional confirmation.
 - Cart operations validate item quantities and prices.
 - Negative item quantities are rejected, while quantity `0` is used to remove an item.
