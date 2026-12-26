@@ -37,9 +37,9 @@ class FakeMongoClient:
 # TEST DATA SETUP
 # ============================================================
 
-def make_case(price=100, quantity=2, budget=10000):
+def make_case(price=100, quantity=2, budget=10000, tz_aware=True):
 
-    db = mongomock.MongoClient(tz_aware=True).db
+    db = mongomock.MongoClient(tz_aware=tz_aware).db
 
     # Test-only fake client. Production code remains unchanged.
     mongodb.client = FakeMongoClient()
@@ -346,6 +346,39 @@ def test_high_value_confirmation():
     )
 
 
+def test_high_value_confirmation_with_naive_mongo_dates():
+
+    db, user = make_case(
+        price=3000,
+        quantity=1,
+        tz_aware=False
+    )
+
+    p = preview(user)
+
+    second_confirmation = order_service.confirm_high_value_order(
+        user,
+        p["confirmation_id"]
+    )
+
+    token = second_confirmation["high_value_confirmation_token"]
+
+    result = order_service.place_order(
+        user,
+        p["confirmation_id"],
+        high_value_confirmation_token=token
+    )
+
+    assert result["order"]["total_amount"] == 3000
+    assert db["orders"].count_documents({
+        "user_id": user["user_id"]
+    }) == 1
+
+    print(
+        "PASS - High-value confirmation handles naive MongoDB datetimes"
+    )
+
+
 def test_closed_restaurant_at_placement():
 
     db, user = make_case()
@@ -506,6 +539,7 @@ if __name__ == "__main__":
         test_order_tracking_isolation,
         test_cancellation,
         test_high_value_confirmation,
+        test_high_value_confirmation_with_naive_mongo_dates,
         test_closed_restaurant_at_placement,
         test_changed_cart_version,
         test_budget_validation,
