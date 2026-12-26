@@ -6,6 +6,7 @@ from app.services.order_status_service import advance_due_orders
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from app.routes.auth import router as auth_router
 from app.routes.genie import router as genie_router
 from app.routes.profile import router as profile_router
 from app.routes.restaurants import router as restaurants_router
@@ -77,6 +78,13 @@ async def shutdown_event():
             pass
         order_simulator_task = None
     close_database()
+
+
+app.include_router(
+    auth_router,
+    prefix="/api/auth",
+    tags=["Authentication"]
+)
 
 
 app.include_router(

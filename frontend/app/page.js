@@ -359,6 +359,12 @@ export default function Home() {
     allergens: [],
   });
 
+  const [authMode, setAuthMode] = useState("signup");
+  const [credentials, setCredentials] = useState({
+    email: "",
+    password: "",
+  });
+
   const [text, setText] = useState("");
   const [address, setAddress] = useState("");
 
@@ -473,18 +479,29 @@ export default function Home() {
 
   const signUp = () =>
     run(async () => {
-      const data = await api(
-        "/api/eval/token",
-        "POST",
-        {
-          ...form,
-          budget: Number(form.budget),
-        },
-        ""
-      );
+      const isSignup = authMode === "signup";
+      const path = isSignup ? "/api/auth/signup" : "/api/auth/login";
+      const payload = isSignup
+        ? {
+            ...credentials,
+            ...form,
+            budget: Number(form.budget),
+          }
+        : credentials;
+
+      const data = await api(path, "POST", payload, "");
 
       if (!data.access_token) {
-        throw new Error("Could not create a session. Please retry.");
+        throw new Error("Authentication failed. Please retry.");
+      }
+
+      if (data.profile) {
+        setForm({
+          diet: data.profile.diet || "veg",
+          city: data.profile.city || "Bengaluru",
+          budget: data.profile.budget || 500,
+          allergens: data.profile.allergens || [],
+        });
       }
 
       setS({
@@ -679,6 +696,43 @@ export default function Home() {
 
           <div className="auth-fields">
             <label>
+              <span>Email address</span>
+              <input
+                type="email"
+                autoComplete="email"
+                required
+                value={credentials.email}
+                onChange={(e) =>
+                  setCredentials((current) => ({
+                    ...current,
+                    email: e.target.value,
+                  }))
+                }
+                placeholder="you@example.com"
+              />
+            </label>
+
+            <label>
+              <span>Password</span>
+              <input
+                type="password"
+                autoComplete={authMode === "signup" ? "new-password" : "current-password"}
+                minLength={authMode === "signup" ? 8 : 1}
+                required
+                value={credentials.password}
+                onChange={(e) =>
+                  setCredentials((current) => ({
+                    ...current,
+                    password: e.target.value,
+                  }))
+                }
+                placeholder={authMode === "signup" ? "At least 8 characters" : "Your password"}
+              />
+            </label>
+
+            {authMode === "signup" && (
+              <>
+            <label>
               <span>Diet preference</span>
 
               <select
@@ -766,6 +820,8 @@ export default function Home() {
                 })}
               </div>
             </div>
+              </>
+            )}
 
             {error && (
               <p role="alert" className="error-message">
@@ -778,8 +834,26 @@ export default function Home() {
               disabled={busy || Number(form.budget) <= 0}
               onClick={signUp}
             >
-              {busy ? "Starting..." : "Start ordering"}
+              {busy
+                ? "Please wait..."
+                : authMode === "signup"
+                  ? "Create account"
+                  : "Log in"}
               <span>→</span>
+            </button>
+
+            <button
+              type="button"
+              className="secondary-button full-button"
+              disabled={busy}
+              onClick={() => {
+                setAuthMode((mode) => mode === "signup" ? "login" : "signup");
+                setError("");
+              }}
+            >
+              {authMode === "signup"
+                ? "Already have an account? Log in"
+                : "New to Twiggy Genie? Create an account"}
             </button>
 
             <p className="auth-footnote">

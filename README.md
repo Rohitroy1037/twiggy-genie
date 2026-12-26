@@ -74,7 +74,7 @@ The frontend also communicates directly with the REST API for operations such as
 
 ## MCP Tools
 
-Twiggy Genie provides eight MCP tools that allow compatible AI clients to interact with its food-ordering functionality.
+Twiggy Genie provides nine MCP tools that allow compatible AI clients to interact with its food-ordering functionality.
 
 | Tool                 | Purpose                                            |
 | -------------------- | -------------------------------------------------- |
@@ -83,6 +83,7 @@ Twiggy Genie provides eight MCP tools that allow compatible AI clients to intera
 | `add_to_cart`        | Add items to the cart or remove existing items.    |
 | `view_cart`          | Retrieve the current cart details.                 |
 | `preview_order`      | Generate an order summary before checkout.         |
+| `confirm_high_value_order` | Record the separate second confirmation for orders above ₹2,000. |
 | `place_order`        | Place an order after the required confirmation.    |
 | `track_order`        | Retrieve the status of an existing order.          |
 | `cancel_order`       | Cancel an eligible order.                          |
@@ -249,6 +250,8 @@ The FastAPI backend provides REST endpoints for authentication, user profiles, r
 
 | Method | Endpoint                     | Description                                |
 | ------ | ---------------------------- | ------------------------------------------ |
+| POST   | `/api/auth/signup` | Create an account with a hashed password and saved food preferences. |
+| POST   | `/api/auth/login` | Authenticate an existing account and issue a JWT. |
 | POST   | `/api/eval/token`            | Generate an evaluation access token.       |
 | GET    | `/api/profile/me`            | Retrieve the authenticated user's profile. |
 | GET    | `/api/restaurants`           | Retrieve available restaurants.            |
@@ -267,7 +270,8 @@ For the complete request and response schemas, use the interactive Swagger docum
 
 Several checks are implemented to make the ordering process more reliable.
 
-- User authentication is handled using JWT-based tokens.
+- User authentication is handled using JWT-based tokens. Email/password signup and login are available at `/api/auth/signup` and `/api/auth/login`.
+- Passwords are stored as Argon2 hashes; plaintext passwords are never returned by the API. Email addresses are normalized and unique.
 - User-specific operations are restricted to the authenticated user.
 - Restaurant and menu information is retrieved from the database rather than invented by the AI agent.
 - Dietary preferences and known allergens are considered during food recommendations.
@@ -275,12 +279,23 @@ Several checks are implemented to make the ordering process more reliable.
 - An order preview is required before placing an order.
 - Explicit user confirmation is required before an order is placed.
 - Orders exceeding ₹2,000 require a separate authenticated confirmation request. The server issues a short-lived, user-bound token, which is required to place the order; a client-supplied boolean is not accepted as proof of the second confirmation.
-- The API runs an automatic order-status simulator. By default, it advances an eligible order one lifecycle stage after 30 seconds, checking every 15 seconds. Configure `ORDER_STATUS_STEP_SECONDS` and `ORDER_SIMULATOR_INTERVAL_SECONDS` to change these intervals.
+- The API runs an automatic order-status simulator. By default, it advances an eligible order one lifecycle stage after 30 seconds, checking every 15 seconds. Configure `ORDER_STATUS_STEP_SECONDS` and `ORDER_SIMULATOR_INTERVAL_SECONDS` to change these intervals. Customers cannot directly set their own order status.
 - Cart operations validate item quantities and prices.
 - Negative item quantities are rejected, while quantity `0` is used to remove an item.
 - Order operations include ownership checks to prevent users from accessing other users' orders.
 
 These rules are designed to reduce incorrect recommendations, accidental orders, and unauthorized operations.
+
+## Continuous Integration
+
+GitHub Actions runs the backend offline regression suites for pushes and pull requests. The workflow uses a test-only MongoDB mock and scripted LLM; it does not call Groq or MongoDB Atlas.
+
+The same checks can be run locally from `backend/`:
+
+```powershell
+python -m tests.test_order_regression
+python -m tests.test_offline
+```
 
 ## Testing and Evaluation
 
@@ -296,9 +311,11 @@ Install the required testing dependency:
 pip install mongomock
 ```
 
-Run the offline checks:
+Run the focused authentication tests and offline checks:
 
 ```bash
+python -m pytest -q tests/test_auth.py
+python -m tests.test_order_regression
 python -m tests.test_offline
 ```
 
@@ -320,11 +337,9 @@ evaluations/runs/final/
 
 ### Evaluation Results
 
-The initial baseline, before the agent improvements and when rescored using stricter evaluation checks, was:
+The latest committed strict-rescoring snapshot is dated 2026-12-24 and records **5 PASS, 34 FAIL, and 1 NOT_VERIFIABLE out of 40 intents (12.5% task success)**. It is a historical snapshot from before the latest order-security and simulator changes; it must be rerun against the current code before submission. The report is available at [`evaluations/runs/rescored/report.md`](evaluations/runs/rescored/report.md).
 
-**5 out of 40 test cases (12.5%).**
-
-The final evaluation result is pending and will be added after the final evaluation run.
+The report records an average of 0.07 tool calls and zero measured token usage, so its tool-call, latency, and cost figures should not be treated as representative of a successful end-to-end run. Do not claim a final evaluation pass until a fresh run is completed.
 
 ## Deployment
 
@@ -344,7 +359,7 @@ Replace the placeholders with the actual deployment URLs after deployment and ve
 The following limitations are relevant to the current implementation:
 
 1. **MCP Tool Authentication:** MCP tool listing is available without a token, but calling a tool requires authentication.
-2. **Demo Order Tracking:** Order status is advanced manually by the order owner for demonstration purposes.
+2. **Simulated Order Tracking:** Order status advances automatically through a timed demo lifecycle; this is not a live restaurant or courier integration.
 3. **ETA Estimation:** When precise delivery-location information is unavailable, estimated delivery time uses city-centre coordinates.
 4. **Budget Validation:** Orders exceeding the user's saved budget are rejected, including group orders.
 5. **Allergen Information:** Allergen filtering depends on the information available in the dataset. The system cannot guarantee the absence of cross-contamination.
@@ -354,7 +369,7 @@ The following limitations are relevant to the current implementation:
 
 Some areas that can be improved in future versions include:
 
-- Real-time restaurant availability and order status updates.
+- Live restaurant availability and courier-integrated order status updates.
 - More accurate delivery-time estimation using actual delivery coordinates.
 - Improved handling of multi-turn conversations and contextual follow-up questions.
 - Better allergen verification and cross-contamination information.
@@ -365,22 +380,19 @@ Some areas that can be improved in future versions include:
 
 ## Submission Checklist
 
-Before submitting or deploying the project, verify the following:
+Before submitting or deploying the project, verify each item against the current deployment and latest code.
 
-- [x] All environment variables are configured correctly.
-- [x] API keys, JWT secrets, and database credentials are not committed to Git.
-- [x] MongoDB Atlas connection is working.
-- [x] FastAPI health endpoint is responding correctly.
-- [x] MCP server is accessible through its deployed endpoint.
-- [x] MCP authentication has been tested.
-- [x] All eight MCP tools have been verified.
-- [x] Frontend and backend are communicating correctly.
-- [x] Restaurant discovery and menu filtering have been tested.
-- [x] Cart operations have been tested.
-- [x] Order preview and confirmation flow have been tested.
-- [x] Order tracking and cancellation have been tested.
-- [x] Final evaluation has been completed.
-- [x] Deployment URLs have been added to this README.
+- [x] Local order regression suite passed on the current code.
+- [x] Local offline API and MCP assertions passed on the current code.
+- [x] All nine MCP tools are registered in the backend.
+- [x] Email/password signup and login endpoints are implemented with password hashing.
+- [ ] Verify production environment variables and secret handling.
+- [ ] Verify the deployed FastAPI health endpoint.
+- [ ] Verify remote MCP authentication and execute all nine tools.
+- [ ] Verify frontend-to-backend communication in the deployed environment.
+- [ ] Complete a fresh 40-intent evaluation against the latest code and review failures.
+- [ ] Add verified production deployment URLs.
+- [ ] Complete a final end-to-end walkthrough, including high-value double confirmation and order lifecycle.
 
 ## Conclusion
 
