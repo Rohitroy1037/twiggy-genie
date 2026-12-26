@@ -11,7 +11,8 @@ from app.services.order_service import (
     preview_order,
     place_order,
     track_order,
-    cancel_order
+    cancel_order,
+    confirm_high_value_order
 )
 
 from app.services.order_status_service import update_order_status
@@ -39,6 +40,19 @@ def preview_order_route(
     }
 
 
+
+# Record the user's separate second confirmation for orders above Rs. 2000.
+@router.post("/confirm-high-value")
+def confirm_high_value_order_route(
+    order_data: PlaceOrderRequest,
+    current_user: dict = Depends(get_current_user)
+):
+    return confirm_high_value_order(
+        user=current_user,
+        confirmation_id=order_data.confirmation_id
+    )
+
+
 # Place order
 @router.post("/place")
 def place_order_route(
@@ -48,7 +62,7 @@ def place_order_route(
     order = place_order(
         user=current_user,
         confirmation_id=order_data.confirmation_id,
-        additional_confirmation=order_data.additional_confirmation
+        high_value_confirmation_token=order_data.high_value_confirmation_token
     )
 
     return order
