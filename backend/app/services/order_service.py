@@ -292,6 +292,21 @@ def confirm_high_value_order(user: dict, confirmation_id: str):
             detail="Second confirmation is only required for orders above Rs. 2000"
         )
 
+    existing_token = preview.get("high_value_confirmation_token")
+    existing_expiry = preview.get("high_value_confirmation_expires_at")
+    if (
+        existing_token
+        and existing_expiry
+        and existing_expiry > now
+        and preview.get("high_value_confirmation_status") == "pending"
+    ):
+        return {
+            "confirmation_id": confirmation_id,
+            "high_value_confirmation_token": existing_token,
+            "expires_at": existing_expiry.isoformat(),
+            "message": "Second confirmation is already recorded."
+        }
+
     token = str(uuid4())
     token_expires_at = min(
         preview["expires_at"],
