@@ -583,7 +583,7 @@ def main():
 
     assert len(mcp._tool_manager.list_tools()) == 9
 
-    ok("Exactly eight MCP tools")
+    ok("All nine MCP tools are registered, including high-value confirmation")
 
     # --------------------------------------------------------
     # Final result
