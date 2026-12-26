@@ -8,7 +8,7 @@ class OrderPreviewRequest(BaseModel):
 
 class PlaceOrderRequest(BaseModel):
     confirmation_id: str = Field(min_length=1)
-    additional_confirmation: bool = False
+    high_value_confirmation_token: str | None = None
 
 
 class CancelOrderRequest(BaseModel):
