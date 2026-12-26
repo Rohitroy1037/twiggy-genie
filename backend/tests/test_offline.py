@@ -581,7 +581,7 @@ def main():
     # Test 9: Exactly eight MCP tools
     # --------------------------------------------------------
 
-    assert len(mcp._tool_manager.list_tools()) == 8
+    assert len(mcp._tool_manager.list_tools()) == 9
 
     ok("Exactly eight MCP tools")
 
