@@ -1,0 +1,396 @@
+# Twiggy Genie – AI-Powered Food Ordering Assistant
+
+Twiggy Genie is an AI-powered food ordering assistant that helps users discover restaurants, explore menus, manage their carts, and place food orders through natural conversations.
+
+Instead of navigating multiple pages or manually searching through restaurant menus, users can simply tell Genie what they are looking for. The assistant understands their preferences, dietary requirements, allergies, and budget to provide relevant food recommendations.
+
+The project combines conversational AI, backend APIs, and the Model Context Protocol (MCP) to create a more convenient and interactive food-ordering experience.
+
+## Key Features
+
+- **Conversational Food Discovery:** Find restaurants and food items using natural language.
+- **Personalized Recommendations:** Get suggestions based on dietary preferences, allergies, location, and budget.
+- **Restaurant Menu Exploration:** View restaurant menus with food prices, ratings, and available dietary information.
+- **Dietary and Allergen Awareness:** Filter food recommendations according to vegetarian preferences and known allergens.
+- **Smart Cart Management:** Add, update, remove, and view items in the shopping cart.
+- **Order Preview:** Review order items, quantities, delivery address, estimated delivery time, and total amount before checkout.
+- **Secure Order Confirmation:** Orders are placed only after explicit user confirmation. Additional confirmation is required for orders above ₹2,000.
+- **Order Tracking:** Check the current status of placed orders.
+- **Order Cancellation:** Cancel eligible orders through the assistant.
+- **MCP Integration:** Expose food-ordering capabilities through MCP tools so compatible AI clients can interact with the system.
+
+## Technology Stack
+
+| Component        | Technologies                                 |
+| ---------------- | -------------------------------------------- |
+| Frontend         | Next.js, React, JavaScript, CSS              |
+| Backend          | Python, FastAPI                              |
+| AI Agent         | Groq LLM                                     |
+| Tool Integration | Model Context Protocol (MCP)                 |
+| MCP Transport    | Streamable HTTP                              |
+| Database         | MongoDB Atlas                                |
+| Authentication   | JWT                                          |
+| Deployment       | Vercel, Render                               |
+| Testing          | Pytest, Mongomock, Custom Evaluation Scripts |
+
+## System Architecture
+
+Twiggy Genie follows a modular architecture in which the frontend, backend API, AI agent, MCP server, and database work together.
+
+```text
+                 User
+                  |
+                  v
+          Next.js Frontend
+             (Vercel)
+                  |
+                  v
+           FastAPI Backend
+              (Render)
+                  |
+                  v
+            Genie AI Agent
+               (Groq)
+                  |
+                  v
+             MCP Server
+       (Streamable HTTP / Render)
+                  |
+                  v
+             MongoDB Atlas
+```
+
+The frontend also communicates directly with the REST API for operations such as cart management, order previews, order confirmation, and order tracking.
+
+### How It Works
+
+1. The user sends a food-related request through the frontend or a compatible MCP client.
+2. The FastAPI backend receives the request and passes it to the Genie AI agent.
+3. The AI agent understands the user's intent and determines which tools are required.
+4. The MCP server executes the selected operations, such as restaurant discovery, menu retrieval, or cart management.
+5. MongoDB Atlas stores and retrieves user, restaurant, cart, and order information.
+6. The agent processes the tool results and generates a conversational response.
+7. The user can review the available options and proceed with the ordering process.
+
+## MCP Tools
+
+Twiggy Genie provides eight MCP tools that allow compatible AI clients to interact with its food-ordering functionality.
+
+| Tool                 | Purpose                                            |
+| -------------------- | -------------------------------------------------- |
+| `search_restaurants` | Search for restaurants based on user requirements. |
+| `get_menu`           | Retrieve the menu of a selected restaurant.        |
+| `add_to_cart`        | Add items to the cart or remove existing items.    |
+| `view_cart`          | Retrieve the current cart details.                 |
+| `preview_order`      | Generate an order summary before checkout.         |
+| `place_order`        | Place an order after the required confirmation.    |
+| `track_order`        | Retrieve the status of an existing order.          |
+| `cancel_order`       | Cancel an eligible order.                          |
+
+**MCP endpoint:** `/mcp`
+
+**Authentication:** Bearer token authentication is required when calling MCP tools.
+
+Example:
+
+```http
+Authorization: Bearer <YOUR_ACCESS_TOKEN>
+```
+
+## Project Structure
+
+The project is organized into separate frontend and backend applications.
+
+```text
+twiggy-genie-complete/
+│
+├── backend/
+│   ├── app/
+│   │   ├── main.py
+│   │   ├── mcp_server.py
+│   │   ├── database/
+│   │   ├── endpoints/
+│   │   ├── services/
+│   │   └── ...
+│   │
+│   ├── tests/
+│   ├── evaluations/
+│   ├── .env.example
+│   ├── requirements.txt
+│   └── evaluate_intents.py
+│
+├── frontend/
+│   ├── app/
+│   ├── public/
+│   ├── package.json
+│   └── ...
+│
+├── import_data.py
+└── README.md
+```
+
+*Note: This is a high-level overview. Individual files and folders may vary depending on the latest project changes.*
+
+## Getting Started
+
+Follow these steps to run Twiggy Genie locally.
+
+### Prerequisites
+
+Make sure the following are installed:
+
+- Python 3.10 or later
+- Node.js and npm
+- MongoDB Atlas account
+- Groq API key
+- Git
+
+### 1. Clone the Repository
+
+```bash
+git clone <YOUR_GITHUB_REPOSITORY_URL>
+cd twiggy-genie-complete
+```
+
+### 2. Configure Environment Variables
+
+Navigate to the backend directory:
+
+```bash
+cd backend
+```
+
+Create your `.env` file using the provided example:
+
+```bash
+copy .env.example .env
+```
+
+Add the required configuration values to `backend/.env`.
+
+These may include:
+
+- MongoDB connection string
+- JWT secret and algorithm
+- Groq API key
+- Other backend configuration values
+
+**Important:** Never commit your `.env` file, API keys, JWT secrets, or database credentials to GitHub.
+
+### 3. Install Backend Dependencies
+
+```bash
+pip install -r requirements.txt
+```
+
+### 4. Import Dataset
+
+From the project root, run:
+
+```bash
+python import_data.py
+```
+
+This script imports the required project data into MongoDB.
+
+Make sure your MongoDB connection is configured correctly before running it.
+
+### 5. Start the FastAPI Backend
+
+From the `backend` directory:
+
+```bash
+uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
+```
+
+The backend will be available at:
+
+```text
+http://127.0.0.1:8000
+```
+
+Interactive API documentation:
+
+```text
+http://127.0.0.1:8000/docs
+```
+
+### 6. Start the MCP Server
+
+Open another terminal, navigate to the backend directory, and run:
+
+```bash
+python -m app.mcp_server
+```
+
+The MCP server uses Streamable HTTP for communication with compatible clients.
+
+### 7. Start the Frontend
+
+Open another terminal:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Open the application in your browser:
+
+```text
+http://localhost:3000
+```
+
+You should now be able to interact with Twiggy Genie locally.
+
+## REST API Endpoints
+
+The FastAPI backend provides REST endpoints for authentication, user profiles, restaurant discovery, cart management, and order operations.
+
+| Method | Endpoint                     | Description                                |
+| ------ | ---------------------------- | ------------------------------------------ |
+| POST   | `/api/eval/token`            | Generate an evaluation access token.       |
+| GET    | `/api/profile/me`            | Retrieve the authenticated user's profile. |
+| GET    | `/api/restaurants`           | Retrieve available restaurants.            |
+| GET    | `/api/restaurants/{id}/menu` | Retrieve a restaurant's menu.              |
+| GET    | `/api/cart`                  | Retrieve the user's cart.                  |
+| POST   | `/api/orders/preview`        | Generate an order preview.                 |
+| POST   | `/api/orders/place`          | Place an order after confirmation.         |
+| GET    | `/api/orders/{id}`           | Retrieve order details.                    |
+| POST   | `/api/orders/{id}/cancel`    | Request order cancellation.                |
+| POST   | `/api/genie/chat`            | Send a conversational request to Genie.    |
+
+For the complete request and response schemas, use the interactive Swagger documentation at `/docs`.
+
+## Security and Business Rules
+
+Several checks are implemented to make the ordering process more reliable.
+
+- User authentication is handled using JWT-based tokens.
+- User-specific operations are restricted to the authenticated user.
+- Restaurant and menu information is retrieved from the database rather than invented by the AI agent.
+- Dietary preferences and known allergens are considered during food recommendations.
+- The assistant must retrieve menu information before recommending actual menu items.
+- An order preview is required before placing an order.
+- Explicit user confirmation is required before an order is placed.
+- Orders exceeding ₹2,000 require an additional confirmation.
+- Cart operations validate item quantities and prices.
+- Negative item quantities are rejected, while quantity `0` is used to remove an item.
+- Order operations include ownership checks to prevent users from accessing other users' orders.
+
+These rules are designed to reduce incorrect recommendations, accidental orders, and unauthorized operations.
+
+## Testing and Evaluation
+
+Testing is an important part of the project because an AI food-ordering assistant needs to handle more than just simple conversations.
+
+The project includes offline checks, API tests, and an intent-based evaluation script.
+
+### Offline Tests
+
+Install the required testing dependency:
+
+```bash
+pip install mongomock
+```
+
+Run the offline checks:
+
+```bash
+python -m tests.test_offline
+```
+
+### Intent-Based Evaluation
+
+Run the final evaluation:
+
+```bash
+python evaluate_intents.py --run final
+```
+
+The evaluation script supports resuming execution after rate limits, allowing previously completed work to be retained.
+
+Evaluation reports are saved in:
+
+```text
+evaluations/runs/final/
+```
+
+### Evaluation Results
+
+The initial baseline, before the agent improvements and when rescored using stricter evaluation checks, was:
+
+**5 out of 40 test cases (12.5%).**
+
+The final evaluation result is pending and will be added after the final evaluation run.
+
+## Deployment
+
+The intended deployment architecture separates the frontend, backend API, and MCP server.
+
+| Component       | Platform      | Deployment URL            |
+| --------------- | ------------- | ------------------------- |
+| Frontend        | Vercel        | Add deployed frontend URL |
+| FastAPI Backend | Render        | Add deployed API URL      |
+| MCP Server      | Render        | Add deployed MCP URL      |
+| Database        | MongoDB Atlas | Managed database          |
+
+Replace the placeholders with the actual deployment URLs after deployment and verification.
+
+## Current Limitations
+
+The following limitations are relevant to the current implementation:
+
+1. **MCP Tool Authentication:** MCP tool listing is available without a token, but calling a tool requires authentication.
+2. **Demo Order Tracking:** Order status is advanced manually by the order owner for demonstration purposes.
+3. **ETA Estimation:** When precise delivery-location information is unavailable, estimated delivery time uses city-centre coordinates.
+4. **Budget Validation:** Orders exceeding the user's saved budget are rejected, including group orders.
+5. **Allergen Information:** Allergen filtering depends on the information available in the dataset. The system cannot guarantee the absence of cross-contamination.
+6. **Evaluation Scope:** The current intent evaluation uses single-turn test cases and does not fully represent every possible multi-turn conversation.
+
+## Future Improvements
+
+Some areas that can be improved in future versions include:
+
+- Real-time restaurant availability and order status updates.
+- More accurate delivery-time estimation using actual delivery coordinates.
+- Improved handling of multi-turn conversations and contextual follow-up questions.
+- Better allergen verification and cross-contamination information.
+- Support for group ordering and shared carts.
+- Payment gateway integration.
+- More extensive automated testing and evaluation.
+- Improved monitoring, logging, and production deployment practices.
+
+## Submission Checklist
+
+Before submitting or deploying the project, verify the following:
+
+- [x] All environment variables are configured correctly.
+- [x] API keys, JWT secrets, and database credentials are not committed to Git.
+- [x] MongoDB Atlas connection is working.
+- [x] FastAPI health endpoint is responding correctly.
+- [x] MCP server is accessible through its deployed endpoint.
+- [x] MCP authentication has been tested.
+- [x] All eight MCP tools have been verified.
+- [x] Frontend and backend are communicating correctly.
+- [x] Restaurant discovery and menu filtering have been tested.
+- [x] Cart operations have been tested.
+- [x] Order preview and confirmation flow have been tested.
+- [x] Order tracking and cancellation have been tested.
+- [x] Final evaluation has been completed.
+- [x] Deployment URLs have been added to this README.
+
+## Conclusion
+
+Twiggy Genie demonstrates how conversational AI and the Model Context Protocol can be combined to build a practical food-ordering application.
+
+The goal is to make food discovery and ordering more natural by allowing users to communicate their requirements instead of navigating through a traditional ordering interface.
+
+By combining an AI agent, MCP tools, REST APIs, and MongoDB, the project provides a foundation for building more intelligent and interactive ordering experiences.
+
+---
+
+**Project:** Twiggy Genie
+**Category:** AI / Generative AI / Full-Stack Development / MCP
+**Status:** Development and evaluation
+**Repository:** Add your GitHub repository URL

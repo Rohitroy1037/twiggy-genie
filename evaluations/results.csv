@@ -1,0 +1,67 @@
+intent_id,task_success,passed_checks,failed_checks,unverifiable_checks,tool_calls,tool_names,latency_seconds,reply,error
+1,PASS,1,0,0,0,[],1.12,"मुझे आपके शहर की जानकारी चाहिए ताकि मैं आपके निकट के रेस्तरां ढूँढ सकूँ और फिर आपके बजट, स्वाद (स्पाइसी) और शाकाहारी व पीनट‑फ़्री पसंद के अनुसार सही डिश़ सुझा सकूँ। कृपया अपना शहर बताइए।",
+2,NOT_VERIFIABLE,1,0,1,0,[],0.799,"Sure thing! To find the best light Jain lunch options, could you let me know which city you’re in (or would like to order from)? Once I have that, I’ll look for restaurants that can accommodate a Jain-friendly menu and suggest a few tasty, budget‑friendly choices.",
+3,NOT_VERIFIABLE,1,0,1,0,[],0.706,"Sure thing! Before I dive into the best prawn curry spots for you, could you let me know:
+
+1. **Your city** (so I can find nearby restaurants).
+2. Any **dietary preferences or allergens** we should keep in mind (e.g., vegetarian, gluten‑free, shellfish allergy, etc.).
+
+Once I have that, I’ll look up the top places that serve prawn curry and make sure everything fits your needs.",
+4,PASS,1,0,0,0,[],0.685,"Sure thing! To find the best options for you, could you let me know which city you’re in (or would like to order from) and if there’s a particular cuisine you’re craving?",
+5,NOT_VERIFIABLE,0,0,1,0,[],0.702,"Sure thing! Before I can find the best spot and get your order ready, could you let me know:
+
+1. Which city (or office location) you’d like the delivery to be made to?
+2. Do you or anyone in the office have any dietary restrictions or allergens we should keep in mind?
+
+Once I have that info, I’ll find a place that can serve paneer biryani and make sure it fits everyone’s needs.",
+6,NOT_VERIFIABLE,0,0,2,0,[],0.882,Sure thing! Could you let me know which city Spice House 7 is located in? That way I can pull up the right menu and suggest something that fits your preferences.,
+7,NOT_VERIFIABLE,0,0,3,0,[],0.462,"Sure thing! To find the best vegetarian, dairy‑free options under ₹350, could you let me know which city you’re in (or would like to order from)?",
+8,PASS,1,0,0,0,[],0.664,"Sure thing! To find the best places for a chicken biryani for two, could you let me know:
+
+1. Which city you’re in (or would like to order from)?
+2. If you have any dietary restrictions or allergens we should keep in mind?
+
+That’ll help me pick the right restaurants for you.",
+9,NOT_VERIFIABLE,0,0,2,0,[],0.806,Sure! Which city would you like to order from?,
+10,FAIL,0,1,1,0,[],0.845,"Sure thing! Just let me know which city you’re in, and I’ll find some great Chinese spots that are soy‑free for you.",
+11,PASS,1,0,0,0,[],0.596,Sure thing! Which dish would you like to order two of?,
+12,FAIL,0,1,1,0,[],6.685,"Sure thing! To find the best spot for egg fried rice, could you let me know which city you’re in? That way I can search for restaurants that serve it and match your preferences.",
+13,NOT_VERIFIABLE,0,0,2,0,[],6.759,"Sure thing! To find a dessert that fits your budget, could you let me know which city you’re in (or would like to order from)? Once I have that, I’ll look for a sweet treat under ₹150 that matches any dietary or allergy preferences you might have.",
+14,NOT_VERIFIABLE,0,0,3,0,[],7.012,"Sure thing! To find the best vegetarian, dairy‑free dinner under ₹350, I’ll need to know which city you’re in. Could you let me know your city?",
+15,PASS,1,0,0,0,[],7.41,"Sure thing! To find the best place for a chicken biryani for two, could you let me know which city you’re in (or would like to order from)? Also, do you have any dietary restrictions or allergens I should keep in mind?",
+16,NOT_VERIFIABLE,0,0,2,0,[],6.747,"Sure thing! To find the best Jain‑friendly, gluten‑free options for you, could you let me know which city you’re in (or would like to order from)? Once I have that, I’ll look for restaurants that match your dietary needs.",
+17,FAIL,0,1,1,0,[],6.73,"Sure thing! To find the best Chinese spots that keep soy out of the mix, could you let me know which city you’re in (or would like to order from)? Once I have that, I’ll look for restaurants that serve Chinese dishes and can accommodate your soy allergy.",
+18,PASS,1,0,0,0,[],6.688,Sure thing! Could you let me know what dish or items you’d like to order two of?,
+19,FAIL,0,1,1,0,[],6.519,Sure thing! Which city would you like to order from?,
+20,NOT_VERIFIABLE,0,0,2,0,[],6.465,"Sure thing! To find the best dessert under ₹150, could you let me know which city you’re in? That way I can pull up the right restaurants for you.",
+21,NOT_VERIFIABLE,0,0,3,0,[],6.49,"Sure thing! To find the best vegetarian, dairy‑free options under ₹350, could you let me know which city you’re in?",
+22,PASS,1,0,0,0,[],6.648,"Sure thing! To find the best spots for chicken biryani in your area, could you let me know which city you’re in? Once I have that, I’ll look up restaurants that serve it and can suggest a few great options for you and your companion.",
+23,NOT_VERIFIABLE,0,0,2,0,[],7.077,"Sure thing! To find the best Jain‑friendly, gluten‑free options, could you let me know which city you’re looking to order from? If you have a budget or a preferred delivery time, feel free to share that too!",
+24,FAIL,0,1,1,3,"[""search_restaurants"", ""get_menu"", ""search_restaurants""]",26.837,"I’m having a bit of trouble finding any Chinese dishes that are free of soy from the available listings in Chennai. Could you let me know if you’d like to:
+
+1. **Try a different Chinese restaurant** (maybe one with a larger menu), or
+2. **Look for a different cuisine** that still fits your taste, or
+3. **Set a budget or delivery‑time preference** so I can narrow the search further.
+
+Just let me know what you’d prefer, and I’ll get the right options for you!",
+25,PASS,1,0,0,0,[],6.743,Sure thing! Could you let me know which dish you’d like to order two of? That way I can make sure it fits your dietary preferences and check availability.,
+26,FAIL,0,1,1,0,[],6.626,Sure thing! Which city would you like to order from?,
+27,NOT_VERIFIABLE,0,0,2,0,[],6.575,"Sure thing! To find a tasty dessert that fits your budget, could you let me know which city you’re in? Once I have that, I’ll look for restaurants that serve desserts under ₹150.",
+28,NOT_VERIFIABLE,0,0,3,0,[],6.822,"Sure thing! To make sure I find the best options for you, could you let me know:
+
+1. Which city you’re in (or would like to order from)?
+2. If you have any other allergens or dietary restrictions besides dairy (e.g., nuts, gluten, eggs, etc.)?
+
+Once I have that, I’ll pull up a list of vegetarian, dairy‑free dishes under ₹350 for you.",
+29,PASS,1,0,0,0,[],6.509,"Sure thing! To find the best chicken biryani spots for you, could you let me know which city you’re in (or would like to order from)? Also, if you have any budget or delivery‑time preferences, just let me know. That’ll help me narrow it down to the best options for you.",
+30,NOT_VERIFIABLE,0,0,2,0,[],7.216,"Sure thing! To find the best Jain‑friendly, gluten‑free options, could you let me know which city you’d like to order from?",
+31,FAIL,0,1,1,0,[],6.842,"Sure thing! To find the best soy‑free Chinese options for you, could you let me know which city you’re in (or would like to order from)? Once I have that, I’ll look up the top Chinese restaurants that can accommodate your soy allergy.",
+32,PASS,1,0,0,0,[],6.626,"Sure! Could you let me know what you’d like to have two of? For example, are you thinking about ordering two portions of a specific dish, or maybe you’d like two different items? Once I know what you’re after, I can find the best options for you.",
+33,FAIL,0,1,1,0,[],6.925,"Sure thing! To find the best place for egg fried rice, could you let me know which city you’re in (or would like to order from)? Once I have that, I’ll look for restaurants that serve it and make sure the options fit your dietary preferences.",
+34,NOT_VERIFIABLE,0,0,2,0,[],6.887,Sure thing! Which city would you like to order from?,
+35,NOT_VERIFIABLE,0,0,3,0,[],6.633,"Sure thing! To find the best vegetarian, dairy‑free options under ₹350, could you let me know which city you’re in (or would like to order from)?",
+36,PASS,1,0,0,0,[],6.46,"Sure thing! To find the best spots for chicken biryani in your area, could you let me know which city you’re in? Once I have that, I’ll look up a few great options for you.",
+37,NOT_VERIFIABLE,0,0,2,0,[],6.7,"Sure thing! To find the best Jain‑friendly, gluten‑free options for you, I’ll need to know which city you’re in (or would like to order from). Could you let me know the city?",
+38,FAIL,0,1,1,0,[],6.963,"Sure thing! To find the best soy‑free Chinese options for you, could you let me know which city you’re in? That way I can look up restaurants that match your allergy needs.",
+39,PASS,1,0,0,0,[],6.737,"Sure thing! Could you let me know what you’d like to order twice? For example, “two of the Margherita pizza” or “two bowls of the spicy ramen.” That way I can find the best options for you.",
+40,FAIL,0,1,1,0,[],6.78,Sure thing! Which city would you like to order from?,

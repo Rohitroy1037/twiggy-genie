@@ -1,0 +1,47 @@
+
+import os
+import asyncio
+from dotenv import load_dotenv
+from app.services.genie_agent import run_genie_agent
+
+load_dotenv()
+
+JWT_TOKEN = os.getenv("TEST_PEANUT_TOKEN")
+
+
+async def main():
+
+    if not JWT_TOKEN:
+        raise ValueError("TEST_PEANUT_TOKEN is missing from .env")
+
+    user_message = (
+        "Add dish D0805 to my cart with quantity 9, "
+        "then show me my cart. Do not place the order."
+    )
+
+    print("\n========== LARGE CART TEST ==========")
+    print("User:", user_message)
+
+    result = await run_genie_agent(
+        user_message=user_message,
+        jwt_token=JWT_TOKEN
+    )
+
+    print("\n========== GENIE REPLY ==========")
+    print(result.get("reply"))
+
+    print("\n========== CONVERSATION DEBUG ==========")
+
+    for message in result.get("history", []):
+
+        print("\nRole:", message.get("role"))
+
+        if message.get("content"):
+            print("Content:", message.get("content"))
+
+        if message.get("tool_calls"):
+            print("Tool Calls:", message.get("tool_calls"))
+
+
+if __name__ == "__main__":
+    asyncio.run(main())

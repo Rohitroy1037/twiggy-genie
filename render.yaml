@@ -1,0 +1,26 @@
+services:
+  - type: web
+    name: twiggy-genie-api
+    runtime: python
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - {key: PYTHON_VERSION, value: 3.12.8}
+      - {key: MONGO_URI, sync: false}
+      - {key: JWT_SECRET, sync: false}
+      - {key: GROQ_API_KEY, sync: false}
+      - {key: MCP_URL, sync: false}
+      - {key: FRONTEND_ORIGINS, sync: false}
+  - type: web
+    name: twiggy-genie-mcp
+    runtime: python
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: python -m app.mcp_server
+    envVars:
+      - {key: PYTHON_VERSION, value: 3.12.8}
+      - {key: MCP_HOST, value: 0.0.0.0}
+      - {key: MONGO_URI, sync: false}
+      - {key: JWT_SECRET, sync: false}
