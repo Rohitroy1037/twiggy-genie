@@ -1079,11 +1079,33 @@ async def run_genie_agent(
                             "usage": usage
                         }
 
+                    high_value_token = None
+                    if requires_extra_confirmation:
+                        second_confirmation_result = await session.call_tool(
+                            "confirm_high_value_order",
+                            {"confirmation_id": confirmation_id}
+                        )
+                        if second_confirmation_result.isError:
+                            raise ValueError(
+                                get_tool_result_text(second_confirmation_result)
+                            )
+                        try:
+                            second_confirmation_data = json.loads(
+                                get_tool_result_text(second_confirmation_result)
+                            )
+                        except (json.JSONDecodeError, TypeError):
+                            second_confirmation_data = {}
+                        high_value_token = second_confirmation_data.get(
+                            "high_value_confirmation_token"
+                        )
+                        if not high_value_token:
+                            raise ValueError(
+                                "Could not record the required second confirmation."
+                            )
+
                     arguments = {
                         "confirmation_id": confirmation_id,
-                        "additional_confirmation": (
-                            requires_extra_confirmation
-                        )
+                        "high_value_confirmation_token": high_value_token
                     }
 
                     tool_result = await session.call_tool(
