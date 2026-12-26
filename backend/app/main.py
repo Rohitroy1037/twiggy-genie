@@ -1,5 +1,8 @@
 
 import os
+import asyncio
+
+from app.services.order_status_service import advance_due_orders
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -40,13 +43,39 @@ app.add_middleware(
 )
 
 
+order_simulator_task = None
+
+
+async def run_order_simulator():
+    interval = max(5, int(os.getenv("ORDER_SIMULATOR_INTERVAL_SECONDS", "15")))
+    while True:
+        try:
+            advanced = await asyncio.to_thread(advance_due_orders)
+            if advanced:
+                print(f"Order simulator advanced {advanced} order(s).")
+        except Exception as error:
+            # Keep the API alive if a simulator tick fails; next tick retries.
+            print(f"Order simulator tick failed: {error}")
+        await asyncio.sleep(interval)
+
+
 @app.on_event("startup")
-def startup_event():
+async def startup_event():
+    global order_simulator_task
     connect_to_database()
+    order_simulator_task = asyncio.create_task(run_order_simulator())
 
 
 @app.on_event("shutdown")
-def shutdown_event():
+async def shutdown_event():
+    global order_simulator_task
+    if order_simulator_task:
+        order_simulator_task.cancel()
+        try:
+            await order_simulator_task
+        except asyncio.CancelledError:
+            pass
+        order_simulator_task = None
     close_database()
 
 
