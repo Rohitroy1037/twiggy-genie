@@ -44,6 +44,7 @@ def create_evaluation_token(profile: UserProfile):
         token = create_access_token(user_id)
 
         return {
+            "token": token,
             "access_token": token,
             "token_type": "bearer",
             "user_id": user_id,
