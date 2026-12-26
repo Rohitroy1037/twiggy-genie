@@ -412,6 +412,53 @@ def resolve_tools(user_message: str, history: list):
             "preview_order"
         })
 
+    # --------------------------------------------------
+    # DELIVERY-ADDRESS FOLLOW-UP
+    # --------------------------------------------------
+    # When Genie has already asked the user for a delivery
+    # address, the next message may contain only the address
+    # (for example: "Barari, Bhagalpur, Bihar"). Such a
+    # message has no keywords like "checkout" or "preview",
+    # so preview_order must be enabled from conversation context.
+    assistant_requested_delivery_address = False
+
+    for item in reversed(history or []):
+        if item.get("role") != "assistant":
+            continue
+
+        content = item.get("content") or ""
+        if not isinstance(content, str):
+            continue
+
+        content_lower = content.lower()
+        address_request_phrases = [
+            "delivery address",
+            "share the address",
+            "where you'd like the food to be delivered",
+            "where you would like the food to be delivered",
+            "where should i deliver",
+            "address where you want",
+        ]
+
+        assistant_requested_delivery_address = any(
+            phrase in content_lower for phrase in address_request_phrases
+        )
+        break
+
+    # A plain address reply is normally longer than a short
+    # confirmation such as "yes" or "okay".
+    looks_like_address_reply = (
+        len(message) >= 8
+        and not is_affirmative_cart_response(user_message)
+        and not is_rejection(user_message)
+    )
+
+    if assistant_requested_delivery_address and looks_like_address_reply:
+        selected.update({"preview_order", "view_cart"})
+        logger.info(
+            "Delivery address follow-up detected. Enabled preview_order and view_cart."
+        )
+
     # Preserve previous discovery tools for short contextual follow-ups.
     if not selected:
         for item in reversed(history):
