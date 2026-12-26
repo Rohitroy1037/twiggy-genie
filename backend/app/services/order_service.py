@@ -267,10 +267,72 @@ def preview_order(user: dict, delivery_address: str):
     }
 
 
+
+def confirm_high_value_order(user: dict, confirmation_id: str):
+    """Issue a short-lived, user-bound second-confirmation token."""
+    db = get_database()
+    now = datetime.now(timezone.utc)
+
+    preview = db["order_confirmations"].find_one({
+        "confirmation_id": confirmation_id,
+        "user_id": user["user_id"],
+        "status": "pending",
+        "expires_at": {"$gt": now}
+    })
+
+    if not preview:
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid, expired, or already used confirmation ID"
+        )
+
+    if float(preview.get("total_amount", 0)) <= 2000:
+        raise HTTPException(
+            status_code=400,
+            detail="Second confirmation is only required for orders above Rs. 2000"
+        )
+
+    token = str(uuid4())
+    token_expires_at = min(
+        preview["expires_at"],
+        now + timedelta(minutes=5)
+    )
+
+    result = db["order_confirmations"].update_one(
+        {
+            "confirmation_id": confirmation_id,
+            "user_id": user["user_id"],
+            "status": "pending",
+            "expires_at": {"$gt": now},
+            "high_value_confirmation_token": {"$exists": False}
+        },
+        {
+            "$set": {
+                "high_value_confirmation_token": token,
+                "high_value_confirmation_expires_at": token_expires_at,
+                "high_value_confirmation_status": "pending"
+            }
+        }
+    )
+
+    if result.modified_count != 1:
+        raise HTTPException(
+            status_code=409,
+            detail="A second confirmation is already pending. Generate a new order preview if needed."
+        )
+
+    return {
+        "confirmation_id": confirmation_id,
+        "high_value_confirmation_token": token,
+        "expires_at": token_expires_at.isoformat(),
+        "message": "Second confirmation recorded. Use this token to place the order."
+    }
+
+
 def place_order(
     user: dict,
     confirmation_id: str,
-    additional_confirmation: bool = False
+    high_value_confirmation_token: str | None = None
 ):
     db = get_database()
     user_id = user["user_id"]
@@ -327,13 +389,18 @@ def place_order(
     )
 
     if confirmation["total_amount"] > 2000:
-        if additional_confirmation is not True:
+        stored_token = confirmation.get("high_value_confirmation_token")
+        token_expiry = confirmation.get("high_value_confirmation_expires_at")
+        if (
+            not high_value_confirmation_token
+            or stored_token != high_value_confirmation_token
+            or not token_expiry
+            or token_expiry <= now
+            or confirmation.get("high_value_confirmation_status") != "pending"
+        ):
             raise HTTPException(
                 status_code=400,
-                detail=(
-                    "Additional explicit confirmation is required "
-                    "for orders above Rs. 2000"
-                )
+                detail="A valid second confirmation token is required for orders above Rs. 2000"
             )
 
     expected_version = confirmation.get("cart_version")
@@ -582,14 +649,19 @@ def place_order(
             # 8. Validate authoritative total and budget.
             validate_order_budget(current_total, user)
 
-            if current_total > 2000 and additional_confirmation is not True:
-                raise HTTPException(
-                    status_code=400,
-                    detail=(
-                        "Additional explicit confirmation is required "
-                        "for orders above Rs. 2000"
+            if current_total > 2000:
+                valid_second_confirmation = db["order_confirmations"].find_one({
+                    "confirmation_id": confirmation_id,
+                    "user_id": user_id,
+                    "high_value_confirmation_token": high_value_confirmation_token,
+                    "high_value_confirmation_status": "pending",
+                    "high_value_confirmation_expires_at": {"$gt": datetime.now(timezone.utc)}
+                }, session=session)
+                if not valid_second_confirmation:
+                    raise HTTPException(
+                        status_code=400,
+                        detail="Second confirmation token is invalid, expired, or already used"
                     )
-                )
 
             if current_total != confirmation_tx["total_amount"]:
                 raise HTTPException(
@@ -597,20 +669,34 @@ def place_order(
                     detail="Order total changed. Please generate a new preview."
                 )
 
-            # 9. Consume confirmation inside the transaction.
+            # 9. Consume preview and, for high-value orders, the
+            # separate second-confirmation token atomically.
+            consume_filter = {
+                "confirmation_id": confirmation_id,
+                "user_id": user_id,
+                "status": "pending",
+                "expires_at": {"$gt": datetime.now(timezone.utc)}
+            }
+            consume_update = {
+                "$set": {
+                    "status": "used",
+                    "used_at": datetime.now(timezone.utc)
+                }
+            }
+            if current_total > 2000:
+                consume_filter.update({
+                    "high_value_confirmation_token": high_value_confirmation_token,
+                    "high_value_confirmation_status": "pending",
+                    "high_value_confirmation_expires_at": {"$gt": datetime.now(timezone.utc)}
+                })
+                consume_update["$set"].update({
+                    "high_value_confirmation_status": "used",
+                    "high_value_confirmation_used_at": datetime.now(timezone.utc)
+                })
+
             consumed = db["order_confirmations"].update_one(
-                {
-                    "confirmation_id": confirmation_id,
-                    "user_id": user_id,
-                    "status": "pending",
-                    "expires_at": {"$gt": datetime.now(timezone.utc)}
-                },
-                {
-                    "$set": {
-                        "status": "used",
-                        "used_at": datetime.now(timezone.utc)
-                    }
-                },
+                consume_filter,
+                consume_update,
                 session=session
             )
 
