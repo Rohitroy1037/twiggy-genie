@@ -250,6 +250,8 @@ The FastAPI backend provides REST endpoints for authentication, user profiles, r
 
 | Method | Endpoint                     | Description                                |
 | ------ | ---------------------------- | ------------------------------------------ |
+| POST   | `/api/auth/signup` | Create an account with a hashed password and saved food preferences. |
+| POST   | `/api/auth/login` | Authenticate an existing account and issue a JWT. |
 | POST   | `/api/eval/token`            | Generate an evaluation access token.       |
 | GET    | `/api/profile/me`            | Retrieve the authenticated user's profile. |
 | GET    | `/api/restaurants`           | Retrieve available restaurants.            |
@@ -268,7 +270,8 @@ For the complete request and response schemas, use the interactive Swagger docum
 
 Several checks are implemented to make the ordering process more reliable.
 
-- User authentication is handled using JWT-based tokens.
+- User authentication is handled using JWT-based tokens. Email/password signup and login are available at `/api/auth/signup` and `/api/auth/login`.
+- Passwords are stored as Argon2 hashes; plaintext passwords are never returned by the API. Email addresses are normalized and unique.
 - User-specific operations are restricted to the authenticated user.
 - Restaurant and menu information is retrieved from the database rather than invented by the AI agent.
 - Dietary preferences and known allergens are considered during food recommendations.
@@ -308,9 +311,11 @@ Install the required testing dependency:
 pip install mongomock
 ```
 
-Run the offline checks:
+Run the focused authentication tests and offline checks:
 
 ```bash
+python -m pytest -q tests/test_auth.py
+python -m tests.test_order_regression
 python -m tests.test_offline
 ```
 
@@ -380,6 +385,7 @@ Before submitting or deploying the project, verify each item against the current
 - [x] Local order regression suite passed on the current code.
 - [x] Local offline API and MCP assertions passed on the current code.
 - [x] All nine MCP tools are registered in the backend.
+- [x] Email/password signup and login endpoints are implemented with password hashing.
 - [ ] Verify production environment variables and secret handling.
 - [ ] Verify the deployed FastAPI health endpoint.
 - [ ] Verify remote MCP authentication and execute all nine tools.
