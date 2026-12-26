@@ -44,7 +44,7 @@ class SignupRequest(BaseModel):
     def validate_email(cls, value):
         import re
         normalized = value.strip().lower()
-        if not re.fullmatch(r"[^@\\s]+@[^@\\s]+\\.[^@\\s]+", normalized):
+        if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", normalized):
             raise ValueError("A valid email address is required")
         return normalized
 
