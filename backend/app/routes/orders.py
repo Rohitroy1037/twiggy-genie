@@ -15,7 +15,6 @@ from app.services.order_service import (
     confirm_high_value_order
 )
 
-from app.services.order_status_service import update_order_status
 
 from app.utils.dependencies import get_current_user
 
@@ -100,18 +99,3 @@ def cancel_order_route(
 
     return result
 
-
-# Update order status
-@router.patch("/{order_id}/status")
-def update_order_status_route(
-    order_id: str,
-    new_status: str,
-    current_user: dict = Depends(get_current_user)
-):
-    result = update_order_status(
-        order_id=order_id,
-        new_status=new_status.upper(),
-        user=current_user
-    )
-
-    return result
