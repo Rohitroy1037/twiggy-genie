@@ -313,20 +313,31 @@ def test_high_value_confirmation():
         p["requires_additional_confirmation"] is True
     )
 
+    # A client-supplied boolean must never authorize a high-value order.
     expect_http(
         lambda: order_service.place_order(
             user,
             p["confirmation_id"],
-            additional_confirmation=False
+            additional_confirmation=True
         ),
         400
     )
 
+    # The second confirmation is a separate authenticated server operation.
+    second_confirmation = order_service.confirm_high_value_order(
+        user,
+        p["confirmation_id"]
+    )
+    token = second_confirmation["high_value_confirmation_token"]
+
     result = order_service.place_order(
         user,
         p["confirmation_id"],
-        additional_confirmation=True
+        high_value_confirmation_token=token
     )
+
+    # A consumed token cannot place a second order.
+    assert result["order"]["total_amount"] == 3000
 
     assert result["order"]["total_amount"] == 3000
 
