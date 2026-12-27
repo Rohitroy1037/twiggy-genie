@@ -235,6 +235,42 @@ def test_restaurant_isolation():
 
 
 # ============================================================
+# TEST 7: USER CART ISOLATION
+# ============================================================
+
+def test_user_cart_isolation():
+    user_a = fresh_user()
+    user_b = fresh_user()
+
+    cart_service.add_item_to_cart(user_a, dish1["id"], 1)
+    cart_service.add_item_to_cart(user_b, dish2["id"], 1)
+
+    expect_http_error(
+        lambda: cart_service.remove_cart_item(user_b, dish1["id"]),
+        404
+    )
+
+    cart_a = db["carts"].find_one({"user_id": user_a["user_id"]})
+    cart_b = db["carts"].find_one({"user_id": user_b["user_id"]})
+
+    assert any(item["dish_id"] == dish1["id"] for item in cart_a["items"])
+    assert any(item["dish_id"] == dish2["id"] for item in cart_b["items"])
+    assert all(item["dish_id"] != dish1["id"] for item in cart_b["items"])
+
+    cart_service.remove_cart_item(user_b, dish2["id"])
+
+    cart_a = db["carts"].find_one({"user_id": user_a["user_id"]})
+    cart_b = db["carts"].find_one({"user_id": user_b["user_id"]})
+
+    assert any(item["dish_id"] == dish1["id"] for item in cart_a["items"])
+    assert cart_b is None or cart_b["items"] == []
+
+    cleanup_user(user_a)
+    cleanup_user(user_b)
+    passed("Users cannot read/remove each other's cart items")
+
+
+# ============================================================
 # TEST 7: AUTHORITATIVE DATABASE PRICE / BUDGET
 # ============================================================
 
@@ -411,6 +447,7 @@ def main():
         test_quantity_validation,
         test_maximum_quantity,
         test_restaurant_isolation,
+        test_user_cart_isolation,
         test_authoritative_budget,
         test_active_checkout_lock,
         test_stale_lock_without_order,
