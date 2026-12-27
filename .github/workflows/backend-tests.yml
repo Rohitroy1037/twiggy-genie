@@ -58,6 +58,17 @@ jobs:
           python -m pytest -q tests/test_genie_agent_integration.py
           python -m pytest -q tests/test_genie_agent_menu_integration.py tests/test_genie_agent_safety.py
 
+      - name: Re-score latest saved 40-intent evaluation
+        working-directory: backend
+        run: python evaluate_intents.py --rescore
+
+      - name: Upload rescored evaluation report
+        uses: actions/upload-artifact@v4
+        with:
+          name: twiggy-genie-rescored-evaluation
+          path: evaluations/runs/rescored/
+          if-no-files-found: error
+
   frontend-build:
     runs-on: ubuntu-latest
     timeout-minutes: 10
