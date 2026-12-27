@@ -1383,7 +1383,7 @@ def _parse_price_amount(value):
         return float(value)
     if not isinstance(value, str):
         return None
-    match = re.search(r"\\d+(?:,\\d{3})*(?:\\.\\d+)?", value.replace(",", ""))
+    match = re.search(r"\d+(?:\.\d+)?", value.replace(",", ""))
     if not match:
         return None
     try:
