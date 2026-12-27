@@ -439,3 +439,69 @@ def test_prompt_compaction_keeps_recent_tool_call_and_result_order():
     roles = [item["role"] for item in compacted]
     assert roles.index("assistant") < roles.index("tool")
     assert compacted[-1]["content"] == "preview my order"
+
+
+def test_exact_price_disambiguates_same_dish_variant_at_same_restaurant():
+    history = _menu_history_for_cart_test()
+    history[2]["content"] = json.dumps({
+        "restaurant": {"id": "chaat-1", "name": "Chaat Hub 1"},
+        "dishes": [
+            {
+                "id": "lemon-special-286",
+                "name": "Lemon Rice (Special)",
+                "price": 286,
+                "rating": 4.5,
+                "veg_type": "veg",
+                "allergens": ["peanut"],
+            },
+            {
+                "id": "lemon-special-343",
+                "name": "Lemon Rice (Special)",
+                "price": 343,
+                "rating": 3.4,
+                "veg_type": "veg",
+                "allergens": ["peanut"],
+            },
+        ],
+    })
+
+    match = genie_agent.find_historical_menu_dish(
+        "add Lemon Rice (Special) at Chaat Hub 1 (₹343)",
+        history,
+    )
+
+    assert match["status"] == "matched"
+    assert match["dish"]["id"] == "lemon-special-343"
+    assert match["dish"]["price"] == 343
+
+
+def test_same_dish_variant_without_price_remains_ambiguous():
+    history = _menu_history_for_cart_test()
+    history[2]["content"] = json.dumps({
+        "restaurant": {"id": "chaat-1", "name": "Chaat Hub 1"},
+        "dishes": [
+            {
+                "id": "lemon-special-286",
+                "name": "Lemon Rice (Special)",
+                "price": 286,
+                "rating": 4.5,
+                "veg_type": "veg",
+                "allergens": ["peanut"],
+            },
+            {
+                "id": "lemon-special-343",
+                "name": "Lemon Rice (Special)",
+                "price": 343,
+                "rating": 3.4,
+                "veg_type": "veg",
+                "allergens": ["peanut"],
+            },
+        ],
+    })
+
+    match = genie_agent.find_historical_menu_dish(
+        "add Lemon Rice (Special) at Chaat Hub 1",
+        history,
+    )
+
+    assert match["status"] == "ambiguous"
