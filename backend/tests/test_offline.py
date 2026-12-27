@@ -245,20 +245,6 @@ def main():
 
     client = TestClient(app)
 
-    # Direct named-dish requests must enter verified-menu handling.
-    assert agent.is_menu_recommendation_request(
-        "chicken biryani for two"
-    )
-    assert agent.is_menu_recommendation_request(
-        "I'd like paneer tikka"
-    )
-    assert agent.is_menu_recommendation_request(
-        "show me available dishes"
-    )
-
-    ok("Direct dish requests are recognized for menu verification")
-
-
     # --------------------------------------------------------
     # Helper functions
     # --------------------------------------------------------
@@ -303,6 +289,20 @@ def main():
 
     def ok(label):
         print("PASS -", label)
+
+    # Direct named-dish requests must enter verified-menu handling.
+    assert agent.is_menu_recommendation_request(
+        "chicken biryani for two"
+    )
+    assert agent.is_menu_recommendation_request(
+        "I'd like paneer tikka"
+    )
+    assert agent.is_menu_recommendation_request(
+        "show me available dishes"
+    )
+
+    ok("Direct dish requests are recognized for menu verification")
+
 
     # --------------------------------------------------------
     # Test 1: ETA and filters
