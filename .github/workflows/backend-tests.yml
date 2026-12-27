@@ -51,6 +51,10 @@ jobs:
         working-directory: backend
         run: python -m tests.test_order_regression
 
+      - name: Run cart regression and user-isolation tests
+        working-directory: backend
+        run: python -m tests.test_cart_regression
+
       - name: Run offline API and MCP tests
         working-directory: backend
         run: python -m tests.test_offline
