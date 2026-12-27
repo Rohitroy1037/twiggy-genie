@@ -163,13 +163,12 @@ async def run_order_flow(client, high_value):
 
             high_value_token = None
             if high_value:
-                rejected, error_text = await call_tool(
-                    session,
+                rejected = await session.call_tool(
                     "place_order",
-                    {"confirmation_id": confirmation_id},
-                    allow_error=True
+                    {"confirmation_id": confirmation_id}
                 )
-                if rejected is not None or "second confirmation" not in error_text.lower():
+                error_text = tool_text(rejected)
+                if not rejected.isError or "second confirmation" not in error_text.lower():
                     raise RuntimeError(
                         "High-value order was not safely blocked without "
                         f"the second confirmation: {error_text}"
