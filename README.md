@@ -83,7 +83,6 @@ Twiggy Genie provides eight MCP tools that allow compatible AI clients to intera
 | `add_to_cart`        | Add items to the cart or remove existing items.    |
 | `view_cart`          | Retrieve the current cart details.                 |
 | `preview_order`      | Generate an order summary before checkout.         |
-
 | `place_order`        | Place an order after the required confirmation.    |
 | `track_order`        | Retrieve the status of an existing order.          |
 | `cancel_order`       | Cancel an eligible order.                          |
@@ -331,6 +330,14 @@ python evaluate_intents.py --run final
 ```
 
 The evaluation script supports resuming execution after rate limits, allowing previously completed work to be retained.
+
+To re-score the latest saved 40-intent run with the current evaluation rules without making any Groq/API calls, run:
+
+```bash
+python evaluate_intents.py --rescore
+```
+
+Use `--source path/to/results.json` to select another saved results file. The rescored report is saved in `evaluations/runs/rescored/`.
 
 Evaluation reports are saved in:
 
