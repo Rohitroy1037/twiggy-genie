@@ -1,5 +1,6 @@
 import json
 import logging
+import re
 from datetime import datetime, timezone
 from uuid import uuid4
 
@@ -79,6 +80,19 @@ def is_rate_limit(error):
     return getattr(error, "status_code", None) == 429
 
 
+def rate_limit_retry_after(error):
+    """Extract Groq's retry window from the provider error, if supplied."""
+    if isinstance(error, BaseExceptionGroup):
+        for item in error.exceptions:
+            value = rate_limit_retry_after(item)
+            if value:
+                return value
+
+    message = str(error)
+    match = re.search(r"try again in\\s+([0-9hms ]+)", message, re.IGNORECASE)
+    return match.group(1).strip() if match else None
+
+
 @router.post("/chat")
 async def chat(
     request: ChatRequest,
@@ -103,9 +117,21 @@ async def chat(
 
     except Exception as error:
         if is_rate_limit(error):
+            retry_after = rate_limit_retry_after(error)
+            if retry_after:
+                detail = (
+                    "The AI provider has reached its request limit. "
+                    f"Please retry in {retry_after}. No order has been placed."
+                )
+            else:
+                detail = (
+                    "The AI provider has temporarily reached its request limit. "
+                    "Please retry later. No order has been placed."
+                )
+
             raise HTTPException(
                 status_code=429,
-                detail="Genie is busy. Please wait a minute and retry."
+                detail=detail
             )
 
         logger.exception("Chat request failed")
