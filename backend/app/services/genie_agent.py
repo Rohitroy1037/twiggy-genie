@@ -1217,11 +1217,37 @@ async def run_genie_agent(
                             exclude_none=True
                         )
 
-                        reply = (
-                            assistant_message.content
-                            or "Sorry, I could not prepare a reply. "
-                            "Please try again."
-                        )
+                        # Some provider responses can be empty without raising
+                        # an exception. Retry briefly instead of returning a
+                        # generic failure immediately.
+                        if not (assistant_message.content or "").strip():
+                            logger.warning(
+                                "Groq returned an empty assistant response "
+                                "(attempt %s/5).",
+                                attempt + 1
+                            )
+                            if attempt < 2:
+                                continue
+
+                            verified_reply = build_verified_menu_reply(
+                                messages[current_turn_start:],
+                                user_profile
+                            ) if is_menu_recommendation_request(user_message) else None
+                            reply = verified_reply or (
+                                "I couldn't generate a complete response. "
+                                "No order has been placed. Please try again."
+                            )
+                            messages.append({
+                                "role": "assistant",
+                                "content": reply
+                            })
+                            return {
+                                "reply": reply,
+                                "history": messages,
+                                "usage": usage
+                            }
+
+                        reply = assistant_message.content
 
                         # Deterministic menu response validation.
                         if is_menu_recommendation_request(user_message):
@@ -1348,12 +1374,32 @@ async def run_genie_agent(
                             "content": result_text
                         })
 
+                # If the model exhausts its tool iterations, return
+                # only menu data that was actually retrieved and filtered
+                # against the authenticated profile. Never discard useful
+                # verified results in favor of a generic tool-limit message.
+                verified_reply = (
+                    build_verified_menu_reply(
+                        messages[current_turn_start:],
+                        user_profile
+                    )
+                    if is_menu_recommendation_request(user_message)
+                    else None
+                )
+
+                reply = verified_reply or (
+                    "I couldn't complete the request within the allowed "
+                    "tool-call limit. No order has been placed. Please "
+                    "narrow the request or try again."
+                )
+
+                messages.append({
+                    "role": "assistant",
+                    "content": reply
+                })
+
                 return {
-                    "reply": (
-                        "I could not complete your request "
-                        "within the allowed tool-call limit. "
-                        "Please try again."
-                    ),
+                    "reply": reply,
                     "history": messages,
                     "usage": usage
                 }
