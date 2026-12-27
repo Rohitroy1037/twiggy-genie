@@ -1382,7 +1382,7 @@ async def run_genie_agent(
                                 elif isinstance(cuisine, str) and cuisine.strip():
                                     requested_cuisine = cuisine.strip().lower()
                                     if not re.search(
-                                        r"\\b" + re.escape(requested_cuisine) + r"\\b",
+                                        r"\b" + re.escape(requested_cuisine) + r"\b",
                                         user_message.lower()
                                     ):
                                         # Do not let the model invent a cuisine
