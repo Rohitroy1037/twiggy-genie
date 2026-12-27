@@ -209,3 +209,77 @@ def test_groq_retry_window_parser_handles_minutes_and_seconds():
     error = FakeRateLimitError("14m24s")
 
     assert genie_agent._rate_limit_retry_seconds(error) == 864
+
+
+
+def _menu_history_for_cart_test():
+    large = {
+        "id": "dish-large-001",
+        "name": "Butter Chicken (Large)",
+        "price": 272,
+        "rating": 3.3,
+        "veg_type": "nonveg",
+        "allergens": ["dairy"],
+    }
+    regular = {
+        "id": "dish-regular-001",
+        "name": "Butter Chicken",
+        "price": 341,
+        "rating": 4.1,
+        "veg_type": "nonveg",
+        "allergens": ["dairy"],
+    }
+    return [
+        {"role": "user", "content": "show me dishes near by me"},
+        {
+            "role": "assistant",
+            "tool_calls": [{
+                "id": "menu-call",
+                "type": "function",
+                "function": {
+                    "name": "get_menu",
+                    "arguments": json.dumps({"restaurant_id": "tadka-73"}),
+                },
+            }],
+        },
+        {
+            "role": "tool",
+            "tool_call_id": "menu-call",
+            "content": json.dumps({
+                "restaurant": {"id": "tadka-73", "name": "Tadka Cafe 73"},
+                "dishes": [large, regular],
+            }),
+        },
+        {"role": "user", "content": "i want butter chicken large"},
+    ]
+
+
+def test_add_to_cart_followup_resolves_large_variant_from_verified_menu():
+    match = genie_agent.find_historical_menu_dish(
+        "from tadka cafe 73 order for me butter chicken",
+        _menu_history_for_cart_test(),
+    )
+
+    assert match["status"] == "matched"
+    assert match["restaurant"]["name"] == "Tadka Cafe 73"
+    assert match["dish"]["id"] == "dish-large-001"
+
+
+def test_add_to_cart_followup_requires_explicit_add_or_order_intent():
+    assert genie_agent.is_explicit_add_to_cart_intent("add butter chicken")
+    assert genie_agent.is_explicit_add_to_cart_intent(
+        "from tadka cafe 73 order for me butter chicken"
+    )
+    assert not genie_agent.is_explicit_add_to_cart_intent(
+        "i want butter chicken large"
+    )
+
+
+def test_add_to_cart_tool_selection_includes_order_for_me():
+    selected = genie_agent.resolve_tools(
+        "from tadka cafe 73 order for me butter chicken",
+        _menu_history_for_cart_test(),
+    )
+
+    assert "add_to_cart" in selected
+    assert "view_cart" in selected
