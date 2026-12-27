@@ -34,6 +34,18 @@ FOOD RULES:
 6. If the user asks for food recommendations, search restaurants first.
 7. Do not ask for a restaurant name when the user has not specified one.
 8. Select suitable restaurants from actual search results.
+8a. If the user names a specific dish (for example, chicken biryani),
+    treat it as the primary search target. Search restaurants once in
+    the user's city, then inspect menus from the returned restaurants.
+8b. Do not repeat broad searches in the same city with guessed cuisines
+    just because the first restaurant's menu lacks the requested dish.
+    Only use a cuisine filter when the user explicitly names a cuisine.
+8c. Do not select a restaurant based only on its rating. Verify the
+    requested dish in get_menu before saying it is available.
+8d. If the requested dish is not found in the menus actually checked,
+    say that it could not be verified and offer only alternatives
+    returned by those menus. Never imply that unchecked restaurants
+    have or do not have the dish.
 9. Use the user's saved city when searching unless another city is specified.
 10. Never invent restaurant names, dishes, prices or availability.
 11. Respect budget and delivery time constraints.
@@ -743,7 +755,7 @@ def _safe_markdown_cell(value):
     )
 
 
-def build_verified_menu_reply(tool_messages, user_profile):
+def build_verified_menu_reply(tool_messages, user_profile, user_message=None):
     tool_names_by_id = {}
 
     for message in tool_messages:
@@ -798,9 +810,34 @@ def build_verified_menu_reply(tool_messages, user_profile):
     if not verified_menus:
         return None
 
-    lines = [
+    requested_dish_found = False
+    request_text = (user_message or "").lower()
+    if request_text:
+        for menu in verified_menus:
+            for dish in menu["dishes"]:
+                dish_name = dish.get("name") if isinstance(dish, dict) else None
+                if isinstance(dish_name, str) and dish_name.strip():
+                    if re.search(
+                        r"\b" + re.escape(dish_name.strip().lower()) + r"\b",
+                        request_text
+                    ):
+                        requested_dish_found = True
+                        break
+            if requested_dish_found:
+                break
+
+    lines = []
+    if user_message and not requested_dish_found and is_menu_recommendation_request(user_message):
+        lines.append(
+            "I could not verify the exact dish you requested in the menus "
+            "checked. The options below are alternatives actually returned "
+            "by those restaurant menus; unchecked restaurants are not "
+            "confirmed to have or not have the dish."
+        )
+
+    lines.append(
         "Here are the menu items returned by the restaurant menu service:"
-    ]
+    )
 
     displayed_count = 0
 
@@ -897,12 +934,23 @@ def build_verified_menu_reply(tool_messages, user_profile):
 
 
 def is_menu_recommendation_request(user_message):
+    """
+    Detect both broad menu requests and direct named-dish requests.
+
+    Examples:
+    - "show me the menu"
+    - "recommend dinner"
+    - "chicken biryani for two"
+    - "I'd like paneer tikka"
+    """
     message = (user_message or "").lower()
 
     menu_terms = [
         "menu",
         "dish",
         "dishes",
+        "food",
+        "cuisine",
         "food option",
         "food options",
         "recommend",
@@ -912,9 +960,35 @@ def is_menu_recommendation_request(user_message):
         "show me",
         "available food",
         "available dishes",
+        "something to eat",
+        "order food",
+        "i want",
+        "i'd like",
+        "i would like",
+        "can i get",
+        "get me",
+        "give me",
     ]
 
-    return any(term in message for term in menu_terms)
+    # Direct dish names must also trigger deterministic menu validation,
+    # even when the user does not say "menu", "dish", or "recommend".
+    food_terms = [
+        "biryani", "chicken", "mutton", "lamb", "fish", "prawn",
+        "shrimp", "egg", "paneer", "tofu", "dal", "rice",
+        "fried rice", "noodles", "pasta", "pizza", "burger",
+        "sandwich", "wrap", "roll", "thali", "curry", "kebab",
+        "tikka", " dosa", "idli", "paratha", "naan", "roti",
+        "samosa", "momos", "salad", "soup", "dessert", "cake",
+        "ice cream", "coffee", "tea"
+    ]
+
+    if any(term in message for term in menu_terms):
+        return True
+
+    return any(
+        re.search(r"\b" + re.escape(term.strip()) + r"\b", message)
+        for term in food_terms
+    )
 
 
 def get_groq_tools(tools_result, selected_tools):
@@ -1188,6 +1262,8 @@ async def run_genie_agent(
                     selected_tools
                 )
 
+                seen_restaurant_searches = set()
+
                 for attempt in range(5):
                     request_arguments = {
                         "model": MODEL_NAME,
@@ -1227,7 +1303,8 @@ async def run_genie_agent(
                         if is_menu_recommendation_request(user_message):
                             verified_reply = build_verified_menu_reply(
                                 messages[current_turn_start:],
-                                user_profile
+                                user_profile,
+                                user_message
                             )
 
                             if verified_reply is not None:
@@ -1302,18 +1379,51 @@ async def run_genie_agent(
                                     and cuisine.strip().lower() in dietary_terms
                                 ):
                                     arguments["cuisine"] = None
+                                elif isinstance(cuisine, str) and cuisine.strip():
+                                    requested_cuisine = cuisine.strip().lower()
+                                    if not re.search(
+                                        r"\b" + re.escape(requested_cuisine) + r"\b",
+                                        user_message.lower()
+                                    ):
+                                        # Do not let the model invent a cuisine
+                                        # filter that the user never requested.
+                                        arguments["cuisine"] = None
 
-                                if (
-                                    "is_open" in arguments
-                                    and arguments.get("is_open") is None
-                                ):
-                                    arguments["is_open"] = True
+                                # Restaurant discovery must return currently
+                                # open options, even if the model omits this.
+                                arguments["is_open"] = True
 
                             arguments = apply_explicit_menu_filters(
                                 tool_name,
                                 arguments,
                                 user_message
                             )
+
+                            if tool_name == "search_restaurants":
+                                search_key = json.dumps(
+                                    arguments,
+                                    sort_keys=True,
+                                    ensure_ascii=False
+                                )
+
+                                if search_key in seen_restaurant_searches:
+                                    result_text = json.dumps({
+                                        "error": (
+                                            "This equivalent restaurant search "
+                                            "was already performed. Use the "
+                                            "restaurants already returned and "
+                                            "inspect their menus instead of "
+                                            "repeating the search."
+                                        )
+                                    })
+                                    messages.append({
+                                        "role": "tool",
+                                        "tool_call_id": tool_call.id,
+                                        "content": result_text
+                                    })
+                                    continue
+
+                                seen_restaurant_searches.add(search_key)
 
                             tool_result = await session.call_tool(
                                 tool_name,
@@ -1348,12 +1458,30 @@ async def run_genie_agent(
                             "content": result_text
                         })
 
+                # Preserve verified menu data if the model exhausts
+                # its tool iterations. Never replace real menu results
+                # with a generic tool-limit message.
+                verified_reply = (
+                    build_verified_menu_reply(
+                        messages[current_turn_start:],
+                        user_profile,
+                        user_message
+                    )
+                    if is_menu_recommendation_request(user_message)
+                    else None
+                )
+
+                reply = verified_reply or build_safe_failure_reply(
+                    user_profile
+                )
+
+                messages.append({
+                    "role": "assistant",
+                    "content": reply
+                })
+
                 return {
-                    "reply": (
-                        "I could not complete your request "
-                        "within the allowed tool-call limit. "
-                        "Please try again."
-                    ),
+                    "reply": reply,
                     "history": messages,
                     "usage": usage
                 }
