@@ -283,3 +283,50 @@ def test_add_to_cart_tool_selection_includes_order_for_me():
 
     assert "add_to_cart" in selected
     assert "view_cart" in selected
+
+
+
+def test_large_variant_selection_uses_verified_menu_and_asks_before_cart():
+    history = _menu_history_for_cart_test()[:-1]
+    reply = genie_agent.build_historical_dish_selection_reply(
+        "i want butter chicken large",
+        history,
+    )
+
+    assert "Butter Chicken (Large)" in reply
+    assert "Tadka Cafe 73" in reply
+    assert "₹272" in reply
+    assert "Would you like me to add" in reply
+    assert "No item has been added" in reply
+
+
+def test_large_variant_does_not_silently_match_regular_dish():
+    history = _menu_history_for_cart_test()[:-1]
+    match = genie_agent.find_historical_menu_dish(
+        "i want butter chicken large",
+        history,
+    )
+
+    assert match["status"] == "matched"
+    assert match["dish"]["name"] == "Butter Chicken (Large)"
+
+
+def test_unrequested_regular_variant_is_not_selected_for_large_request():
+    history = _menu_history_for_cart_test()[:-1]
+    history[2]["content"] = json.dumps({
+        "restaurant": {"id": "tadka-73", "name": "Tadka Cafe 73"},
+        "dishes": [{
+            "id": "dish-regular-001",
+            "name": "Butter Chicken",
+            "price": 341,
+            "veg_type": "nonveg",
+            "allergens": ["dairy"],
+        }],
+    })
+
+    match = genie_agent.find_historical_menu_dish(
+        "i want butter chicken large",
+        history,
+    )
+
+    assert match["status"] == "not_found"
