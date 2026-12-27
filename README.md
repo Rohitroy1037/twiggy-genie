@@ -23,7 +23,7 @@ The project combines conversational AI, backend APIs, and the Model Context Prot
 
 | Component        | Technologies                                 |
 | ---------------- | -------------------------------------------- |
-| Frontend        | Vercel        | https://twiggy-genie-ten-rust.vercel.app/ |
+| Frontend        | Vercel        | https://twiggy-genie-rohitroy1037s-projects.vercel.app/ |
 | Backend          | Python, FastAPI                              |
 | AI Agent         | Groq LLM                                     |
 | Tool Integration | Model Context Protocol (MCP)                 |
@@ -371,7 +371,7 @@ Never commit production secrets to the repository. The Render blueprint intentio
 
 | Component       | Platform      | Deployment URL            |
 | --------------- | ------------- | ------------------------- |
-| Frontend        | Vercel        | https://twiggy-genie-ten-rust.vercel.app/ |
+| Frontend        | Vercel        | https://twiggy-genie-rohitroy1037s-projects.vercel.app/ |
 | FastAPI Backend | Render        | https://twiggy-genie-api-b9pn.onrender.com |
 | MCP Server      | Render        | https://twiggy-genie-mcp-tk32.onrender.com/mcp |
 | Database        | MongoDB Atlas | Managed database          |

@@ -38,7 +38,7 @@ async def call_tool(session, name, arguments, allow_error=False):
 
 
 async def create_test_token(client, budget):
-    origin = "https://twiggy-genie-ten-rust.vercel.app"
+    origin = "https://twiggy-genie-rohitroy1037s-projects.vercel.app"
     preflight = await client.options(
         f"{API_BASE_URL}/api/auth/signup",
         headers={
