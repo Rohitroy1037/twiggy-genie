@@ -299,3 +299,81 @@ def test_direct_dish_terms_enable_menu_and_restaurant_tools():
         selected = genie_agent.select_tools(request)
         assert "search_restaurants" in selected
         assert "get_menu" in selected
+
+
+def test_agent_fails_closed_when_groq_emits_a_disallowed_tool_call(
+    monkeypatch,
+):
+    class InvalidToolCallGroqClient:
+        def __init__(self):
+            self.closed = False
+            self.chat = SimpleNamespace(
+                completions=SimpleNamespace(create=self.create)
+            )
+
+        async def create(self, **kwargs):
+            raise RuntimeError(
+                "Tool call validation failed: attempted to call tool "
+                "'add_to_cart' which was not in request.tools "
+                "(tool_use_failed)"
+            )
+
+        async def close(self):
+            self.closed = True
+
+    fake_groq = InvalidToolCallGroqClient()
+
+    monkeypatch.setattr(genie_agent, "GROQ_API_KEY", "fake-test-key")
+    monkeypatch.setattr(genie_agent, "AsyncGroq", lambda **kwargs: fake_groq)
+    monkeypatch.setattr(
+        genie_agent,
+        "resolve_tools",
+        lambda *args: {"get_menu", "search_restaurants"},
+    )
+
+    @asynccontextmanager
+    async def fake_streamablehttp_client(*args, **kwargs):
+        yield (None, None, None)
+
+    monkeypatch.setattr(
+        genie_agent,
+        "streamablehttp_client",
+        fake_streamablehttp_client,
+    )
+
+    class EmptyMCPSession:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def initialize(self):
+            pass
+
+        async def list_tools(self):
+            return SimpleNamespace(tools=[])
+
+    monkeypatch.setattr(
+        genie_agent,
+        "ClientSession",
+        lambda *args, **kwargs: EmptyMCPSession(),
+    )
+
+    result = asyncio.run(
+        genie_agent.run_genie_agent(
+            user_message="recommend vegetarian dinner",
+            jwt_token="fake-test-token",
+            history=[],
+            user_profile={"diet": "veg", "allergens": [], "city": "Chennai"},
+        )
+    )
+
+    assert result["reply"]
+    assert "not in request.tools" not in result["reply"]
+    assert all(
+        call.get("function", {}).get("name") != "add_to_cart"
+        for message in result["history"]
+        for call in message.get("tool_calls", [])
+    )
+    assert fake_groq.closed is True
