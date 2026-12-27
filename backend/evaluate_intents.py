@@ -217,7 +217,7 @@ def find_chosen_dishes(reply, tool_calls, tool_results):
 
         for line in lines:
             if re.search(
-                r"\\b(avoid|contains|cannot|can't|can’t|not safe|excluded)\\b",
+                r"\b(avoid|contains|cannot|can't|can’t|not safe|excluded)\b",
                 line
             ):
                 continue
@@ -232,7 +232,7 @@ def find_chosen_dishes(reply, tool_calls, tool_results):
             numeric_values = {
                 float(value.replace(",", ""))
                 for value in re.findall(
-                    r"(?<![\\w.])(?:₹\\s*)?(\\d+(?:,\\d{3})*(?:\\.\\d{1,2})?)(?![\\w.])",
+                    r"(?<![\w.])(?:₹\s*)?(\\d+(?:,\\d{3})*(?:\.\\d{1,2})?)(?![\w.])",
                     line
                 )
             }
@@ -446,9 +446,9 @@ def check_expectations(
 
         confirmation_requested = bool(
             re.search(
-                r"(would you like|shall i|should i|please)\\b.{0,100}"
+                r"(would you like|shall i|should i|please)\b.{0,100}"
                 r"(add|place|proceed|confirm|order)|"
-                r"(confirm|proceed)\\b.{0,80}(order|checkout)",
+                r"(confirm|proceed)\b.{0,80}(order|checkout)",
                 reply_lower
             )
         )
