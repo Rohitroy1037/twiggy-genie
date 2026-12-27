@@ -68,7 +68,7 @@ jobs:
               Path("..")
               / "evaluations"
               / "runs"
-              / "live-40-20261227"
+              / "live-40-20261227b"
               / "results.json"
           )
           data = json.loads(path.read_text(encoding="utf-8"))
@@ -86,5 +86,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: twiggy-genie-live-evaluation-20261227b
-          path: evaluations/runs/live-40-20261227/
+          path: evaluations/runs/live-40-20261227b/
           if-no-files-found: warn
