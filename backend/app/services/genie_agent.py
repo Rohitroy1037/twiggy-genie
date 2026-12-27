@@ -1371,9 +1371,21 @@ def find_historical_menu_dish(user_message: str, history: list):
         menu_items = named_restaurants
 
     candidates = []
+    requested_variants = request_words.intersection(
+        {"large", "small", "regular", "special"}
+    )
     for restaurant, dish in menu_items:
         dish_words = set(_normalized_words(dish.get("name", "")))
+        dish_variants = dish_words.intersection(
+            {"large", "small", "regular", "special"}
+        )
         core_words = dish_words - {"large", "small", "regular", "special"}
+
+        # A requested size/special variant must match exactly; never silently
+        # substitute the regular item for a requested large item.
+        if requested_variants and dish_variants != requested_variants:
+            continue
+
         if core_words and core_words.issubset(request_food_words):
             candidates.append((restaurant, dish))
 
@@ -1431,6 +1443,42 @@ def find_historical_menu_dish(user_message: str, history: list):
         "restaurant": restaurant,
         "dish": dish
     }
+
+
+def build_historical_dish_selection_reply(
+    user_message: str,
+    history: list
+):
+    """Offer a verified menu match for selection without adding it to cart."""
+    if is_explicit_add_to_cart_intent(user_message):
+        return None
+
+    match = find_historical_menu_dish(user_message, history)
+    if match["status"] == "not_found":
+        return None
+
+    if match["status"] == "ambiguous":
+        lines = [
+            "I found multiple matching items in the menus already checked. "
+            "Please specify the exact option:"
+        ]
+        for option in match.get("options", []):
+            lines.append(
+                f"- {option['dish']} at {option['restaurant']} "
+                f"(₹{option['price']})"
+            )
+        return "\\n".join(lines)
+
+    dish = match["dish"]
+    restaurant = match["restaurant"]
+
+    return (
+        f"I found **{dish.get('name')}** at **{restaurant.get('name')}** "
+        f"for ₹{dish.get('price')} in the menu checked earlier. "
+        "Would you like me to add this exact item to your cart? "
+        "I will recheck your saved diet, allergens and budget before adding it. "
+        "No item has been added and no order has been placed yet."
+    )
 
 
 async def add_historically_verified_dish_to_cart(
@@ -1747,6 +1795,21 @@ async def run_genie_agent(
                     })
                     return {
                         "reply": contextual_cart_reply,
+                        "history": messages,
+                        "usage": usage
+                    }
+
+                contextual_selection_reply = build_historical_dish_selection_reply(
+                    user_message,
+                    conversation_history
+                )
+                if contextual_selection_reply is not None:
+                    messages.append({
+                        "role": "assistant",
+                        "content": contextual_selection_reply
+                    })
+                    return {
+                        "reply": contextual_selection_reply,
                         "history": messages,
                         "usage": usage
                     }
