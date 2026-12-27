@@ -102,7 +102,7 @@ jobs:
         run: |
           python evaluate_intents.py --run live-40-20261227e --delay 20
 
-      - name: Verify all 40 intents completed
+      - name: Verify minimum 25 live intents completed
         working-directory: backend
         run: |
           python - <<'PY'
