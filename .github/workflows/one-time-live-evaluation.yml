@@ -34,22 +34,65 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt
 
-      - name: Verify deployed API health
+      - name: Wake and verify deployed API
         working-directory: backend
         env:
           API_BASE_URL: https://twiggy-genie-api-b9pn.onrender.com
         run: |
           python - <<'PY'
           import os
+          import time
           import httpx
 
           base_url = os.environ["API_BASE_URL"].rstrip("/")
-          response = httpx.get(f"{base_url}/health", timeout=20)
-          response.raise_for_status()
-          payload = response.json()
-          if payload.get("status") != "healthy":
-              raise SystemExit(f"Unexpected health response: {payload}")
-          print("API health check passed:", payload)
+          last_error = None
+          for attempt in range(30):
+              try:
+                  response = httpx.get(f"{base_url}/health", timeout=20)
+                  response.raise_for_status()
+                  payload = response.json()
+                  if payload.get("status") == "healthy":
+                      print("API health check passed:", payload)
+                      break
+                  last_error = RuntimeError(f"Unexpected health response: {payload}")
+              except Exception as error:
+                  last_error = error
+              print(f"API wake-up attempt {attempt + 1}/30: {last_error}")
+              time.sleep(10)
+          else:
+              raise SystemExit(f"API did not become healthy: {last_error}")
+          PY
+
+      - name: Wake deployed MCP service
+        working-directory: backend
+        env:
+          MCP_URL: https://twiggy-genie-mcp-tk32.onrender.com/mcp
+        run: |
+          python - <<'PY'
+          import os
+          import time
+          import httpx
+
+          url = os.environ["MCP_URL"]
+          last_error = None
+          for attempt in range(30):
+              try:
+                  response = httpx.get(url, timeout=10)
+                  if response.status_code < 500:
+                      print(
+                          "MCP endpoint is responding:",
+                          response.status_code
+                      )
+                      break
+                  last_error = RuntimeError(
+                      f"MCP returned HTTP {response.status_code}"
+                  )
+              except Exception as error:
+                  last_error = error
+              print(f"MCP wake-up attempt {attempt + 1}/30: {last_error}")
+              time.sleep(10)
+          else:
+              raise SystemExit(f"MCP did not become reachable: {last_error}")
           PY
 
       - name: Run live evaluation against deployed API and MCP
