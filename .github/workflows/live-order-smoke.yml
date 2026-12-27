@@ -50,7 +50,7 @@ jobs:
           print("Deployed API health check passed.")
           PY
 
-      - name: Run signup, login, CORS, and standard/high-value order flows
+      - name: Run signup, login, CORS, and standard/high-value order flows (UUID fix)
         working-directory: backend
         env:
           API_BASE_URL: https://twiggy-genie-api-b9pn.onrender.com
