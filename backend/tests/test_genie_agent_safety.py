@@ -202,3 +202,10 @@ def test_groq_fallback_does_not_retry_non_rate_limit_errors(monkeypatch):
         assert str(error) == "invalid request"
 
     assert client.models == ["primary-model"]
+
+
+
+def test_groq_retry_window_parser_handles_minutes_and_seconds():
+    error = FakeRateLimitError("14m24s")
+
+    assert genie_agent._rate_limit_retry_seconds(error) == 864
