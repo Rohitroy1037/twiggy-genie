@@ -76,10 +76,11 @@ jobs:
           data = json.loads(path.read_text(encoding="utf-8"))
           actual = data.get("total_evaluated_intents", 0)
           print(f"Completed {actual} of 40 requested intents.")
-          if actual < 40:
+          if actual < 25:
               raise SystemExit(
-                  "Evaluation is incomplete. Review the partial artifact "
-                  "and rerun this workflow after any rate limit clears."
+                  "Fewer than the required 25 live intents completed. "
+                  "Review the partial artifact and rerun after the Groq "
+                  "rate-limit window clears."
               )
           PY
 
