@@ -1,5 +1,6 @@
 import json
 import asyncio
+import app.services.genie_agent as genie_agent
 from types import SimpleNamespace
 
 from app.services.genie_agent import (
