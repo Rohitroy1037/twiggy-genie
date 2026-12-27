@@ -4,6 +4,7 @@ import re
 import json
 import uuid
 import logging
+import time
 
 from dotenv import load_dotenv
 from groq import AsyncGroq
@@ -24,6 +25,99 @@ logger = logging.getLogger("twiggy_genie")
 GROQ_API_KEY = os.getenv("GROQ_API_KEY")
 MCP_URL = os.getenv("MCP_URL", "http://127.0.0.1:8001/mcp")
 MODEL_NAME = os.getenv("MODEL_NAME", "openai/gpt-oss-20b")
+MODEL_FALLBACKS = [
+    model.strip()
+    for model in os.getenv(
+        "MODEL_FALLBACKS",
+        "openai/gpt-oss-120b,qwen/qwen3.8-27b"
+    ).split(",")
+    if model.strip()
+]
+_MODEL_COOLDOWNS = {}
+
+
+def _is_rate_limit_error(error):
+    status_code = getattr(error, "status_code", None)
+    response = getattr(error, "response", None)
+    if status_code is None and response is not None:
+        status_code = getattr(response, "status_code", None)
+    return status_code == 429
+
+
+def _rate_limit_retry_seconds(error):
+    response = getattr(error, "response", None)
+    headers = getattr(response, "headers", {}) or {}
+
+    for header_name in ("retry-after", "x-ratelimit-reset-requests"):
+        value = headers.get(header_name)
+        if value:
+            try:
+                return max(1.0, float(value))
+            except (TypeError, ValueError):
+                duration = str(value).strip().lower()
+                parts = re.findall(r"(\\d+(?:\\.\\d+)?)(h|m|s)", duration)
+                if parts:
+                    return max(1.0, sum(
+                        float(amount) * {"h": 3600, "m": 60, "s": 1}[unit]
+                        for amount, unit in parts
+                    ))
+
+    message = str(error).lower()
+    parts = re.findall(r"(\\d+(?:\\.\\d+)?)(h|m|s)", message)
+    if parts:
+        return max(1.0, sum(
+            float(amount) * {"h": 3600, "m": 60, "s": 1}[unit]
+            for amount, unit in parts
+        ))
+
+    return 60.0
+
+
+async def create_completion_with_fallback(client, request_arguments):
+    """Try configured Groq models only when the current model is rate-limited."""
+    candidates = []
+    for model in [MODEL_NAME, *MODEL_FALLBACKS]:
+        if model and model not in candidates:
+            candidates.append(model)
+
+    now = time.monotonic()
+    last_rate_limit_error = None
+
+    for model in candidates:
+        if _MODEL_COOLDOWNS.get(model, 0) > now:
+            logger.info("Skipping rate-limited model during cooldown: %s", model)
+            continue
+
+        arguments = dict(request_arguments)
+        arguments["model"] = model
+
+        try:
+            response = await client.chat.completions.create(**arguments)
+            if model != MODEL_NAME:
+                logger.info("Genie model fallback selected: %s", model)
+            return response
+        except Exception as error:
+            if not _is_rate_limit_error(error):
+                raise
+
+            retry_seconds = _rate_limit_retry_seconds(error)
+            _MODEL_COOLDOWNS[model] = time.monotonic() + retry_seconds
+            last_rate_limit_error = error
+            logger.warning(
+                "Groq model %s rate-limited; cooling down for %.1f seconds.",
+                model,
+                retry_seconds
+            )
+
+    if last_rate_limit_error is not None:
+        raise last_rate_limit_error
+
+    # All configured models are in cooldown. Raise a clear 429-like error
+    # from the last known provider response rather than issuing more calls.
+    raise RuntimeError(
+        "All configured Groq models are temporarily rate-limited. "
+        "Please retry after the provider reset window."
+    )
 
 
 SYSTEM_PROMPT = """
@@ -1222,7 +1316,7 @@ async def run_genie_agent(
     if user_profile is None:
         user_profile = {}
 
-    groq_client = AsyncGroq(api_key=GROQ_API_KEY)
+    groq_client = AsyncGroq(api_key=GROQ_API_KEY, max_retries=0)
 
     conversation_history = []
 
@@ -1449,8 +1543,9 @@ async def run_genie_agent(
                         request_arguments["tool_choice"] = "auto"
 
                     try:
-                        response = await groq_client.chat.completions.create(
-                            **request_arguments
+                        response = await create_completion_with_fallback(
+                            groq_client,
+                            request_arguments
                         )
                     except Exception as error:
                         error_text = str(error).lower()
