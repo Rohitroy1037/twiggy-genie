@@ -55,7 +55,9 @@ jobs:
         env:
           API_BASE_URL: https://twiggy-genie-api-b9pn.onrender.com
           MCP_URL: https://twiggy-genie-mcp-tk32.onrender.com/mcp
-        run: python live_order_smoke.py | tee live-order-smoke-results.json
+        run: |
+          python live_order_smoke.py > live-order-smoke-results.json
+          cat live-order-smoke-results.json
 
       - name: Upload order smoke report
         if: always()
