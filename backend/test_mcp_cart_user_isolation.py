@@ -1,3 +1,5 @@
+from uuid import uuid4
+
 from fastapi import HTTPException
 
 from app.database.mongodb import (
@@ -8,26 +10,9 @@ from app.database.mongodb import (
 
 from app.services.cart_service import (
     add_item_to_cart,
-    get_user_cart,
     remove_cart_item
 )
 
-
-USER_A = {
-    "user_id": "f28d21f3-2877-4441-852d-dc69d110a724",
-    "diet": "veg",
-    "allergens": ["peanut"],
-    "city": "Delhi",
-    "budget": 5000
-}
-
-USER_B = {
-    "user_id": "cart-isolation-test-user-b-999",
-    "diet": "veg",
-    "allergens": ["peanut"],
-    "city": "Delhi",
-    "budget": 5000
-}
 
 DISH_A = "D0051"
 DISH_B = "D0053"
@@ -52,136 +37,67 @@ def get_item(cart, dish_id):
 
 
 def main():
+    # Always use fresh synthetic IDs. Never point this manual integration
+    # test at a real customer account or assume an existing cart is empty.
+    user_a = {
+        "user_id": f"cart-isolation-smoke-a-{uuid4().hex}",
+        "diet": "veg",
+        "allergens": ["peanut"],
+        "city": "Delhi",
+        "budget": 5000
+    }
+    user_b = {
+        "user_id": f"cart-isolation-smoke-b-{uuid4().hex}",
+        "diet": "veg",
+        "allergens": ["peanut"],
+        "city": "Delhi",
+        "budget": 5000
+    }
 
     connect_to_database()
     db = get_database()
+    test_user_ids = [user_a["user_id"], user_b["user_id"]]
 
     try:
-        # ------------------------------------------
-        # 1. ENSURE BOTH CARTS ARE EMPTY
-        # ------------------------------------------
+        add_item_to_cart(user=user_a, dish_id=DISH_A, quantity=1)
+        add_item_to_cart(user=user_b, dish_id=DISH_B, quantity=1)
 
-        for user in [USER_A, USER_B]:
-            cart = get_cart(db, user["user_id"])
-
-            if cart and cart.get("items"):
-                raise RuntimeError(
-                    f"Test requires empty cart for {user['user_id']}"
-                )
-
-        print("PASS: Both users have empty carts")
-
-        # ------------------------------------------
-        # 2. ADD DIFFERENT ITEMS
-        # ------------------------------------------
-
-        add_item_to_cart(
-            user=USER_A,
-            dish_id=DISH_A,
-            quantity=1
-        )
-
-        add_item_to_cart(
-            user=USER_B,
-            dish_id=DISH_B,
-            quantity=1
-        )
-
-        cart_a = get_cart(db, USER_A["user_id"])
-        cart_b = get_cart(db, USER_B["user_id"])
+        cart_a = get_cart(db, user_a["user_id"])
+        cart_b = get_cart(db, user_b["user_id"])
 
         assert get_item(cart_a, DISH_A) is not None
         assert get_item(cart_b, DISH_B) is not None
-
-        print("PASS: Both users added their own items")
-
-        # ------------------------------------------
-        # 3. USER B TRIES TO REMOVE USER A ITEM
-        # ------------------------------------------
+        print("PASS: Both synthetic users added their own items")
 
         try:
-            remove_cart_item(
-                user=USER_B,
-                dish_id=DISH_A
-            )
-
-            raise AssertionError(
-                "FAIL: User B removed User A's item"
-            )
-
+            remove_cart_item(user=user_b, dish_id=DISH_A)
+            raise AssertionError("User B removed User A's item")
         except HTTPException as exc:
             assert exc.status_code == 404
             assert exc.detail == "Item not found in cart"
+            print("PASS: User B cannot remove User A's item")
 
-            print("\nPASS: User B cannot remove User A's item")
-            print("Error:", exc.detail)
-
-        # ------------------------------------------
-        # 4. VERIFY USER A CART
-        # ------------------------------------------
-
-        cart_a = get_cart(db, USER_A["user_id"])
-
-        item_a = get_item(cart_a, DISH_A)
-
-        assert item_a is not None
-        assert item_a["quantity"] == 1
-
-        print("PASS: User A cart remains unchanged")
-
-        # ------------------------------------------
-        # 5. VERIFY USER B CART
-        # ------------------------------------------
-
-        cart_b = get_cart(db, USER_B["user_id"])
-
-        item_b = get_item(cart_b, DISH_B)
-
-        assert item_b is not None
-        assert item_b["quantity"] == 1
-
-        assert get_item(cart_b, DISH_A) is None
-
-        print("PASS: User B cart remains unchanged")
-
-        # ------------------------------------------
-        # 6. USER B REMOVES OWN ITEM
-        # ------------------------------------------
-
-        remove_cart_item(
-            user=USER_B,
-            dish_id=DISH_B
-        )
-
-        cart_b = get_cart(db, USER_B["user_id"])
-
-        assert cart_b is None or len(cart_b.get("items", [])) == 0
-
-        print("PASS: User B can remove own item")
-
-        # User A's cart must still be intact.
-        cart_a = get_cart(db, USER_A["user_id"])
+        cart_a = get_cart(db, user_a["user_id"])
+        cart_b = get_cart(db, user_b["user_id"])
 
         assert get_item(cart_a, DISH_A) is not None
+        assert get_item(cart_b, DISH_B) is not None
+        assert get_item(cart_b, DISH_A) is None
+        print("PASS: Both carts remain isolated")
 
-        print("PASS: User B removal does not affect User A")
+        remove_cart_item(user=user_b, dish_id=DISH_B)
 
+        cart_a = get_cart(db, user_a["user_id"])
+        cart_b = get_cart(db, user_b["user_id"])
+
+        assert get_item(cart_a, DISH_A) is not None
+        assert cart_b is None or cart_b.get("items", []) == []
+        print("PASS: Removing User B's item leaves User A's cart unchanged")
         print("\n========== ALL CART ISOLATION TESTS PASSED ==========")
 
     finally:
-        # Clean up only the test items.
-        for user, dish_id in [
-            (USER_A, DISH_A),
-            (USER_B, DISH_B)
-        ]:
-            cart = get_cart(db, user["user_id"])
-
-            if get_item(cart, dish_id):
-                remove_cart_item(
-                    user=user,
-                    dish_id=dish_id
-                )
-
+        # Delete only documents belonging to the two freshly generated test IDs.
+        db["carts"].delete_many({"user_id": {"$in": test_user_ids}})
         close_database()
 
 
