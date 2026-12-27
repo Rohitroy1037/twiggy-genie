@@ -896,6 +896,28 @@ def build_verified_menu_reply(tool_messages, user_profile):
     return "\n".join(lines)
 
 
+
+def build_safe_failure_reply(user_profile):
+    """Fail closed when the model cannot produce a usable response."""
+    allergens = user_profile.get("allergens") or []
+    labels = [
+        str(item).strip()
+        for item in allergens
+        if isinstance(item, str) and item.strip()
+    ]
+    if labels:
+        allergy_text = ", ".join(labels)
+        return (
+            f"I couldn't verify menu items against your saved "
+            f"{allergy_text} allergy, so I won't recommend any "
+            "unverified dishes. Please try again in a moment."
+        )
+    return (
+        "I couldn't generate a complete response. "
+        "No order has been placed. Please try again."
+    )
+
+
 def is_menu_recommendation_request(user_message):
     message = (user_message or "").lower()
 
@@ -1233,9 +1255,8 @@ async def run_genie_agent(
                                 messages[current_turn_start:],
                                 user_profile
                             ) if is_menu_recommendation_request(user_message) else None
-                            reply = verified_reply or (
-                                "I couldn't generate a complete response. "
-                                "No order has been placed. Please try again."
+                            reply = verified_reply or build_safe_failure_reply(
+                                user_profile
                             )
                             messages.append({
                                 "role": "assistant",
@@ -1387,10 +1408,8 @@ async def run_genie_agent(
                     else None
                 )
 
-                reply = verified_reply or (
-                    "I couldn't complete the request within the allowed "
-                    "tool-call limit. No order has been placed. Please "
-                    "narrow the request or try again."
+                reply = verified_reply or build_safe_failure_reply(
+                    user_profile
                 )
 
                 messages.append({
