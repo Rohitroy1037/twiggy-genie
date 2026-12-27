@@ -37,17 +37,52 @@ async def call_tool(session, name, arguments, allow_error=False):
 
 
 async def create_test_token(client, budget):
-    response = await client.post(
-        f"{API_BASE_URL}/api/eval/token",
-        json={
-            "diet": "veg",
-            "allergens": [],
-            "city": "Delhi",
-            "budget": budget
+    origin = "https://twiggy-genie-ten-rust.vercel.app"
+    preflight = await client.options(
+        f"{API_BASE_URL}/api/auth/signup",
+        headers={
+            "Origin": origin,
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "authorization,content-type"
         }
     )
-    response.raise_for_status()
-    return response.json()["access_token"]
+    preflight.raise_for_status()
+    if preflight.headers.get("access-control-allow-origin") != origin:
+        raise RuntimeError(
+            "Production API CORS does not allow the deployed Vercel origin."
+        )
+
+    email = f"twiggy-smoke-{uuid4().hex}@example.com"
+    password = f"Smoke-{uuid4().hex}!"
+    profile = {
+        "diet": "veg",
+        "allergens": [],
+        "city": "Delhi",
+        "budget": budget
+    }
+
+    signup = await client.post(
+        f"{API_BASE_URL}/api/auth/signup",
+        json={"email": email, "password": password, **profile}
+    )
+    signup.raise_for_status()
+    if signup.status_code != 201:
+        raise RuntimeError(f"Unexpected signup status: {signup.status_code}")
+
+    login = await client.post(
+        f"{API_BASE_URL}/api/auth/login",
+        json={"email": email, "password": password}
+    )
+    login.raise_for_status()
+    token = login.json().get("access_token")
+    if not token:
+        raise RuntimeError("Login did not return an access token.")
+
+    return token, {
+        "signup": "passed",
+        "login": "passed",
+        "cors_preflight": "passed"
+    }
 
 
 async def find_test_dish(session):
@@ -111,7 +146,7 @@ def extract_order_id(payload):
 
 async def run_order_flow(client, high_value):
     budget = 5000
-    token = await create_test_token(client, budget)
+    token, auth = await create_test_token(client, budget)
     headers = {"Authorization": f"Bearer {token}"}
 
     async with streamablehttp_client(
@@ -222,6 +257,7 @@ async def run_order_flow(client, high_value):
                 raise RuntimeError("Cart was not cleared after order placement.")
 
             return {
+                "auth": auth,
                 "order_id": order_id,
                 "restaurant_id": restaurant["id"],
                 "dish_id": dish["id"],
