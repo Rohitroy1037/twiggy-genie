@@ -410,7 +410,7 @@ The deployed Vercel origin successfully passed API CORS preflight. Real email/pa
 - High-value order: ₹2,045, blocked without the second confirmation, accepted after the authenticated confirmation endpoint issued the second token, tracked, and cancelled; cart empty afterwards.
 - Both orders used isolated smoke-test accounts and were cancelled after verification.
 
-[View the successful production smoke run and JSON artifact](https://github.com/Rohitroy1037/twiggy-genie/actions/runs/52100705592).
+[View the successful production smoke run and JSON artifact](https://github.com/Rohitroy1037/twiggy-genie/actions/runs/52101386902).
 
 ## Submission Checklist
 
@@ -422,10 +422,10 @@ Before submitting or deploying the project, verify each item against the current
 - [x] Email/password signup and login endpoints are implemented with password hashing.
 - [x] Evaluator, Genie safety, menu-integration, and agent fallback regression tests pass in GitHub Actions.
 - [x] Offline re-scoring of the latest saved 40-intent run is automated in GitHub Actions.
-- [ ] Verify production environment variables and secret handling.
+- [x] Verify production environment variables and secret handling: required keys are configured in Render, runtime connectivity/authentication passed, and secret values remain outside Git.
 - [x] Verify the deployed FastAPI health endpoint (HTTP 200).
-- [ ] Verify remote MCP authentication and execute all eight tools.
-- [ ] Verify frontend-to-backend communication in the deployed environment.
+- [x] Verify remote MCP authentication and execute all eight tools using real signup/login JWTs.
+- [x] Verify frontend-to-backend communication using the stable Vercel production origin, CORS preflight, and production signup/login endpoints.
 - [ ] Complete a fresh 40-intent evaluation against the latest code and review failures.
 - [x] Add verified production deployment URLs.
 - [x] Complete a production end-to-end walkthrough: signup, login, restaurant search, menu, cart, preview, standard order, high-value second confirmation, tracking, cancellation, and cart cleanup.
