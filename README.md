@@ -339,6 +339,10 @@ python evaluate_intents.py --rescore
 
 Use `--source path/to/results.json` to select another saved results file. The rescored report is saved in `evaluations/runs/rescored/`.
 
+### Fresh live 40-intent evaluation
+
+After deploying the API and MCP services, open **GitHub → Actions → Live 40-intent evaluation → Run workflow**. Enter the public HTTPS Render API URL, use a new run name such as `fresh-40`, and leave the delay at 20 seconds unless the Groq account requires a longer interval. Leave intent IDs blank to run all 40 intents. The workflow checks `/health`, calls the deployed evaluation endpoint, and uploads the full report as an artifact. The deployed API must have valid MongoDB, JWT, Groq, and remote MCP environment variables.
+
 Evaluation reports are saved in:
 
 ```text
