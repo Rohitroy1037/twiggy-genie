@@ -351,7 +351,7 @@ evaluations/runs/final/
 
 ### Evaluation Results
 
-The latest offline re-score of the saved 40-intent run was generated on 2026-12-27. It records **25 PASS, 1 FAIL, and 14 NOT_VERIFIABLE (62.5% verified task success)**, with a **98.04% check pass rate**. This re-score uses the current evaluator rules, including safe allergen-refusal scoring, but the underlying conversations were generated before the latest direct-dish discovery and deterministic menu-inspection fixes were merged. It is therefore a historical baseline, not a fresh evaluation of the current main branch.
+The latest offline re-score of the saved 40-intent run was generated on 2026-12-27. It records **25 PASS, 1 FAIL, and 14 NOT_VERIFIABLE (62.5% verified task success)**, with a **98.04% check pass rate**. This is a historical baseline, not a fresh evaluation of the current main branch.\n\nThe first live run against the deployed API was blocked by Groq's organization-level `429 Too Many Requests` limit (`100/100` RPD); it recorded 0 evaluated intents. A fresh retry is scheduled for 2026-12-27 at 11:55 UTC. Do not treat the offline baseline as the live result.
 
 The re-score is produced by `python evaluate_intents.py --rescore` and is uploaded as the `twiggy-genie-rescored-evaluation` GitHub Actions artifact. The remaining failed and unverifiable intents must be reviewed, then all 40 intents must be run again against the latest deployed backend before submission. Do not treat the 98.04% check pass rate as task success: the verified task success rate in this baseline is 62.5%.
 
@@ -402,6 +402,16 @@ Some areas that can be improved in future versions include:
 - More extensive automated testing and evaluation.
 - Improved monitoring, logging, and production deployment practices.
 
+## Production smoke test (2026-12-27)
+
+The deployed Vercel origin successfully passed API CORS preflight. Real email/password signup and login succeeded. The authenticated production MCP walkthrough exercised all eight tools.
+
+- Standard order: ₹409, previewed, placed, tracked, cancelled; cart empty afterwards.
+- High-value order: ₹2,045, blocked without the second confirmation, accepted after the authenticated confirmation endpoint issued the second token, tracked, and cancelled; cart empty afterwards.
+- Both orders used isolated smoke-test accounts and were cancelled after verification.
+
+[View the successful production smoke run and JSON artifact](https://github.com/Rohitroy1037/twiggy-genie/actions/runs/52100705592).
+
 ## Submission Checklist
 
 Before submitting or deploying the project, verify each item against the current deployment and latest code.
@@ -418,7 +428,7 @@ Before submitting or deploying the project, verify each item against the current
 - [ ] Verify frontend-to-backend communication in the deployed environment.
 - [ ] Complete a fresh 40-intent evaluation against the latest code and review failures.
 - [x] Add verified production deployment URLs.
-- [ ] Complete a final end-to-end walkthrough, including high-value double confirmation and order lifecycle.
+- [x] Complete a production end-to-end walkthrough: signup, login, restaurant search, menu, cart, preview, standard order, high-value second confirmation, tracking, cancellation, and cart cleanup.
 
 ## Conclusion
 
@@ -432,5 +442,5 @@ By combining an AI agent, MCP tools, REST APIs, and MongoDB, the project provide
 
 **Project:** Twiggy Genie
 **Category:** AI / Generative AI / Full-Stack Development / MCP
-**Status:** Deployed to Vercel and Render; fresh live 40-intent evaluation and final order walkthrough pending
+**Status:** Deployed to Vercel and Render; production auth/CORS and order lifecycle verified; fresh live 40-intent evaluation pending Groq RPD capacity
 **Repository:** https://github.com/Rohitroy1037/twiggy-genie
