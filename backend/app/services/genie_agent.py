@@ -34,6 +34,7 @@ MODEL_FALLBACKS = [
     if model.strip()
 ]
 _MODEL_COOLDOWNS = {}
+_MODEL_RATE_LIMIT_ERRORS = {}
 
 
 def _is_rate_limit_error(error):
@@ -86,6 +87,9 @@ async def create_completion_with_fallback(client, request_arguments):
     for model in candidates:
         if _MODEL_COOLDOWNS.get(model, 0) > now:
             logger.info("Skipping rate-limited model during cooldown: %s", model)
+            last_rate_limit_error = (
+                _MODEL_RATE_LIMIT_ERRORS.get(model) or last_rate_limit_error
+            )
             continue
 
         arguments = dict(request_arguments)
@@ -102,6 +106,7 @@ async def create_completion_with_fallback(client, request_arguments):
 
             retry_seconds = _rate_limit_retry_seconds(error)
             _MODEL_COOLDOWNS[model] = time.monotonic() + retry_seconds
+            _MODEL_RATE_LIMIT_ERRORS[model] = error
             last_rate_limit_error = error
             logger.warning(
                 "Groq model %s rate-limited; cooling down for %.1f seconds.",
