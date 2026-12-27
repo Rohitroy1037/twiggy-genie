@@ -56,7 +56,7 @@ def _rate_limit_retry_seconds(error):
                 return max(1.0, float(value))
             except (TypeError, ValueError):
                 duration = str(value).strip().lower()
-                parts = re.findall(r"(\\d+(?:\\.\\d+)?)(h|m|s)", duration)
+                parts = re.findall(r"(\d+(?:\.\d+)?)(h|m|s)", duration)
                 if parts:
                     return max(1.0, sum(
                         float(amount) * {"h": 3600, "m": 60, "s": 1}[unit]
@@ -64,7 +64,7 @@ def _rate_limit_retry_seconds(error):
                     ))
 
     message = str(error).lower()
-    parts = re.findall(r"(\\d+(?:\\.\\d+)?)(h|m|s)", message)
+    parts = re.findall(r"(\d+(?:\.\d+)?)(h|m|s)", message)
     if parts:
         return max(1.0, sum(
             float(amount) * {"h": 3600, "m": 60, "s": 1}[unit]
