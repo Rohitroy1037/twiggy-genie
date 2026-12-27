@@ -27,8 +27,7 @@ from app.services.order_service import (
     preview_order as preview_order_service,
     place_order as place_order_service,
     track_order as track_order_service,
-    cancel_order as cancel_order_service,
-    confirm_high_value_order as confirm_high_value_order_service
+    cancel_order as cancel_order_service
 )
 
 
@@ -196,19 +195,6 @@ def preview_order(
         "message": "Order preview generated successfully",
         "preview": preview
     }
-
-
-@mcp.tool()
-def confirm_high_value_order(
-    ctx: Context,
-    confirmation_id: str
-) -> dict:
-    """Record the authenticated user's separate second confirmation for an order above Rs. 2000."""
-    user = get_mcp_user(ctx)
-    return confirm_high_value_order_service(
-        user=user,
-        confirmation_id=confirmation_id
-    )
 
 
 @mcp.tool()
