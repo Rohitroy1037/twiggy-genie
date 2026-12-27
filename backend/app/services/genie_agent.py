@@ -11,6 +11,10 @@ from groq import AsyncGroq
 from mcp import ClientSession
 from mcp.client.streamable_http import streamablehttp_client
 
+from app.services.order_service import (
+    confirm_high_value_order as confirm_high_value_order_service
+)
+
 
 load_dotenv()
 
@@ -1155,20 +1159,16 @@ async def run_genie_agent(
 
                     high_value_token = None
                     if requires_extra_confirmation:
-                        second_confirmation_result = await session.call_tool(
-                            "confirm_high_value_order",
-                            {"confirmation_id": confirmation_id}
+                        # This is an authenticated internal service call, not
+                        # an MCP tool. It keeps the public MCP surface at the
+                        # required eight tools while preserving the separate
+                        # user-bound second-confirmation token.
+                        second_confirmation_data = (
+                            confirm_high_value_order_service(
+                                user=user_profile,
+                                confirmation_id=confirmation_id
+                            )
                         )
-                        if second_confirmation_result.isError:
-                            raise ValueError(
-                                get_tool_result_text(second_confirmation_result)
-                            )
-                        try:
-                            second_confirmation_data = json.loads(
-                                get_tool_result_text(second_confirmation_result)
-                            )
-                        except (json.JSONDecodeError, TypeError):
-                            second_confirmation_data = {}
                         high_value_token = second_confirmation_data.get(
                             "high_value_confirmation_token"
                         )
