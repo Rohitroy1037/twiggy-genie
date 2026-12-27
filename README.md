@@ -362,6 +362,22 @@ The intended deployment architecture separates the frontend, backend API, and MC
 ### Required production environment configuration
 
 - Render API service: set `MONGO_URI`, `JWT_SECRET`, `GROQ_API_KEY`, `MCP_URL`, and `FRONTEND_ORIGINS`.
+
+### Groq model fallback and request efficiency
+
+The API uses `MODEL_NAME` as its primary Groq chat model (default: `openai/gpt-oss-20b`). If Groq returns HTTP 429, the agent skips that model for the provider-supplied retry window and tries the next configured model. The default fallback order is:
+
+1. `openai/gpt-oss-120b`
+2. `qwen/qwen3.8-27b`
+
+Optional Render environment variables:
+
+- `MODEL_NAME=openai/gpt-oss-20b`
+- `MODEL_FALLBACKS=openai/gpt-oss-120b,qwen/qwen3.8-27b`
+
+The Groq SDK's automatic retries are disabled so a rate-limited request does not silently repeat before fallback. Only HTTP 429 triggers model fallback; authentication, validation, tool, and other provider errors are surfaced normally. The fallback models use the same Groq organization/API key and therefore have their own model-specific limits; this is resilience across model quotas, not unlimited capacity.
+
+Ordering safeguards remain application-controlled: the model cannot call `place_order` directly, preview and explicit confirmation are still required, and orders above Rs 2000 still require the separate second confirmation. Diet/allergen filtering and menu verification are unchanged.
 - Render MCP service: set the same `MONGO_URI` and `JWT_SECRET` as the API service.
 - `MCP_URL` on the API service must point to the deployed MCP service's `/mcp` endpoint.
 - `FRONTEND_ORIGINS` must contain the deployed Vercel origin (comma-separated if more than one).
