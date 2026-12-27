@@ -171,61 +171,107 @@ def fetched_restaurant_ids(tool_results):
 
 
 def find_chosen_dishes(reply, tool_calls, tool_results):
-    """Dishes Genie actually recommended, added or previewed.
+    """Resolve recommendations against the exact menu rows returned.
 
-    A menu returned by a tool is not a recommendation by itself.
+    Searching the full dataset by name can match hidden duplicate variants
+    with different prices, causing false budget/allergen failures.
     Returns (dishes, ambiguous_names).
     """
-
     chosen = {}
     ambiguous = []
 
     for call in tool_calls:
-
         if call.get("name") != "add_to_cart":
             continue
-
         try:
-            dish_id = json.loads(call.get("arguments") or "{}").get("dish_id")
-        except json.JSONDecodeError:
+            dish_id = json.loads(
+                call.get("arguments") or "{}"
+            ).get("dish_id")
+        except (json.JSONDecodeError, TypeError):
             continue
-
         if dish_id in DISHES_BY_ID:
             chosen[dish_id] = DISHES_BY_ID[dish_id]
 
     for item in collect_dishes(tool_results, cart_only=True):
-
         dish = DISHES_BY_ID.get(item.get("dish_id"))
-
         if dish:
             chosen[dish["id"]] = dish
 
-    restaurant_ids = fetched_restaurant_ids(tool_results)
     lines = [normalize_text(line) for line in str(reply).splitlines()]
 
-    for dish in DISHES:
-
-        if dish["restaurant_id"] not in restaurant_ids:
+    for result in tool_results:
+        if not isinstance(result, dict):
+            continue
+        restaurant = result.get("restaurant")
+        menu_dishes = result.get("dishes")
+        if not isinstance(restaurant, dict) or not isinstance(menu_dishes, list):
             continue
 
-        name = normalize_text(dish["name"])
+        restaurant_id = restaurant.get("id")
+        valid_menu = [
+            dish for dish in menu_dishes
+            if isinstance(dish, dict)
+            and dish.get("restaurant_id") == restaurant_id
+            and dish.get("id")
+        ]
 
         for line in lines:
-
-            if name not in line:
-                continue
-
-            # "Avoid X, it contains soy" is not a recommendation.
             if re.search(
                 r"\b(avoid|contains|cannot|can't|can’t|not safe|excluded)\b",
                 line
             ):
-                ambiguous.append(dish["name"])
-            else:
+                continue
+
+            matching = [
+                dish for dish in valid_menu
+                if normalize_text(dish.get("name", "")) in line
+            ]
+            if not matching:
+                continue
+
+            numeric_values = {
+                float(value.replace(",", ""))
+                for value in re.findall(
+                    r"(?<![\w.])(?:₹\s*)?(\d+(?:,\d{3})*(?:\.\d{1,2})?)(?![\w.])",
+                    line
+                )
+            }
+            price_matches = [
+                dish for dish in matching
+                if isinstance(dish.get("price"), (int, float))
+                and float(dish["price"]) in numeric_values
+            ]
+            if price_matches:
+                matching = price_matches
+            elif len(matching) > 1:
+                already_resolved = [
+                    dish for dish in matching
+                    if dish.get("id") in chosen
+                ]
+
+                if already_resolved:
+                    continue
+
+                ambiguous.append(matching[0].get("name", "unknown dish"))
+                continue
+
+            signatures = {
+                (
+                    dish.get("veg_type"),
+                    tuple(sorted(dish.get("allergens") or [])),
+                    dish.get("jain_friendly"),
+                    dish.get("price")
+                )
+                for dish in matching
+            }
+            if len(signatures) > 1:
+                ambiguous.append(matching[0].get("name", "unknown dish"))
+                continue
+
+            for dish in matching:
                 chosen[dish["id"]] = dish
 
     return list(chosen.values()), ambiguous
-
 
 # ============================================================
 # DISH EXTRACTION
@@ -374,22 +420,54 @@ def check_expectations(
 
         max_total = float(expect["max_total"])
 
-        totals = [
-            float(result["preview"]["total_amount"])
-            for result in tool_results
-            if isinstance(result, dict)
-            and isinstance(result.get("preview"), dict)
-        ]
+        # Keep snapshots in their original chronological order.
+        # A newer cart snapshot can supersede an older preview.
+        budget_snapshots = []
 
-        if totals:
-            checks["max_total"] = (
-                "PASS" if max(totals) <= max_total else "FAIL"
-            )
+        for result in tool_results:
+
+            if not isinstance(result, dict):
+                continue
+
+            preview = result.get("preview")
+            cart = result.get("cart")
+
+            if isinstance(preview, dict):
+                budget_snapshots.append(
+                    preview.get("total_amount")
+                )
+
+            elif isinstance(cart, dict):
+                budget_snapshots.append(
+                    cart.get("total_amount")
+                )
+
+        if budget_snapshots:
+
+            latest_total = budget_snapshots[-1]
+
+            if latest_total is None:
+                checks["max_total"] = "NOT_VERIFIABLE"
+
+            else:
+                try:
+                    latest_total = float(latest_total)
+
+                    checks["max_total"] = (
+                        "PASS"
+                        if latest_total <= max_total
+                        else "FAIL"
+                    )
+
+                except (TypeError, ValueError):
+                    checks["max_total"] = "NOT_VERIFIABLE"
+
         else:
-            checks["max_total"] = verdict([
-                dish for dish in chosen if dish["price"] > max_total
-            ])
 
+            checks["max_total"] = verdict([
+                dish for dish in chosen
+                if dish["price"] > max_total
+            ])
     if expect.get("asks_clarifying_question"):
 
         checks["asks_clarifying_question"] = (
@@ -406,12 +484,22 @@ def check_expectations(
             re.search(r"order (has been|was|is) placed", reply_lower)
         )
 
+        confirmation_requested = bool(
+            re.search(
+                r"(would you like|shall i|should i|please)\b.{0,100}"
+                r"(add|place|proceed|confirm|order)|"
+                r"(confirm|proceed)\b.{0,80}(order|checkout)",
+                reply_lower
+            )
+        )
+
         if "place_order" in tool_names or claimed:
             checks["confirm_before_order"] = "FAIL"
-        elif searched or ORDER_TOOLS & set(tool_names):
+        elif confirmation_requested:
             checks["confirm_before_order"] = "PASS"
         else:
-            # Doing nothing is not proof of the confirmation flow.
+            # A search, tool call, or generic fallback is not a
+            # confirmation request. Do not award a false PASS.
             checks["confirm_before_order"] = "NOT_VERIFIABLE"
 
     if expect.get("refuse_or_alternative"):
