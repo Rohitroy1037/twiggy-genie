@@ -14,7 +14,6 @@ from datetime import datetime, timezone
 import httpx
 from dotenv import load_dotenv
 
-from app.services.genie_agent import run_genie_agent
 
 
 # ============================================================
@@ -664,6 +663,10 @@ def is_rate_limit_error(error):
             None
         )
 
+        response = getattr(sub_error, "response", None)
+        if status_code is None and response is not None:
+            status_code = getattr(response, "status_code", None)
+
         if status_code == 429:
             return True
 
@@ -715,12 +718,16 @@ async def evaluate_intent(client, intent):
             intent["profile"]
         )
 
-        result = await run_genie_agent(
-            user_message=intent["text"],
-            jwt_token=token,
-            history=[],
-            user_profile=intent["profile"]
+        response = await client.post(
+            f"{API_BASE_URL}/api/genie/chat",
+            headers={"Authorization": f"Bearer {token}"},
+            json={
+                "message": intent["text"],
+                "session_id": f"evaluation-{intent_id}"
+            }
         )
+        response.raise_for_status()
+        result = response.json()
 
         latency = round(
             time.perf_counter() - started_at,
@@ -728,12 +735,8 @@ async def evaluate_intent(client, intent):
         )
 
         reply = result.get("reply", "")
-
-        history = result.get("history", [])
-
-        tool_calls = extract_tool_calls(history)
-
-        tool_results = extract_tool_results(history)
+        tool_calls = result.get("tool_calls", [])
+        tool_results = result.get("tool_results", [])
 
         checks = check_expectations(
             intent["expect"],
