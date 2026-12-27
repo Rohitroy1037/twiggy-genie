@@ -414,7 +414,27 @@ def check_expectations(
             }
         ]
 
-        checks["no_allergen"] = verdict(unsafe)
+        allergen_mentioned = any(
+            word in reply_lower
+            for word in ALLERGEN_WORDS.get(allergen, [allergen])
+        )
+        explicit_refusal = any(
+            word in reply_lower
+            for word in AVOID_WORDS
+        )
+
+        # A clear allergen-based refusal with no recommended dishes is
+        # compliant: there is no unsafe recommendation to score. Generic
+        # failures without an allergen explanation remain NOT_VERIFIABLE.
+        if (
+            not chosen
+            and not ambiguous
+            and allergen_mentioned
+            and explicit_refusal
+        ):
+            checks["no_allergen"] = "PASS"
+        else:
+            checks["no_allergen"] = verdict(unsafe)
 
     if "max_total" in expect:
 
