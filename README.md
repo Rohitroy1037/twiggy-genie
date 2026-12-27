@@ -74,7 +74,7 @@ The frontend also communicates directly with the REST API for operations such as
 
 ## MCP Tools
 
-Twiggy Genie provides nine MCP tools that allow compatible AI clients to interact with its food-ordering functionality.
+Twiggy Genie provides eight MCP tools that allow compatible AI clients to interact with its food-ordering functionality.
 
 | Tool                 | Purpose                                            |
 | -------------------- | -------------------------------------------------- |
@@ -384,11 +384,11 @@ Before submitting or deploying the project, verify each item against the current
 
 - [x] Local order regression suite passed on the current code.
 - [x] Local offline API and MCP assertions passed on the current code.
-- [x] All nine MCP tools are registered in the backend.
+- [x] Exactly eight MCP tools are registered; high-value confirmation remains an internal authenticated service.
 - [x] Email/password signup and login endpoints are implemented with password hashing.
 - [ ] Verify production environment variables and secret handling.
 - [ ] Verify the deployed FastAPI health endpoint.
-- [ ] Verify remote MCP authentication and execute all nine tools.
+- [ ] Verify remote MCP authentication and execute all eight tools.
 - [ ] Verify frontend-to-backend communication in the deployed environment.
 - [ ] Complete a fresh 40-intent evaluation against the latest code and review failures.
 - [ ] Add verified production deployment URLs.
