@@ -1448,9 +1448,64 @@ async def run_genie_agent(
                         request_arguments["tools"] = groq_tools
                         request_arguments["tool_choice"] = "auto"
 
-                    response = await groq_client.chat.completions.create(
-                        **request_arguments
-                    )
+                    try:
+                        response = await groq_client.chat.completions.create(
+                            **request_arguments
+                        )
+                    except Exception as error:
+                        error_text = str(error).lower()
+                        disallowed_tool_call = (
+                            "tool_use_failed" in error_text
+                            or (
+                                "tool call validation failed" in error_text
+                                and "not in request.tools" in error_text
+                            )
+                        )
+
+                        if not disallowed_tool_call:
+                            raise
+
+                        # Groq can occasionally emit a tool call that was
+                        # deliberately omitted from this request's allowlist.
+                        # Never widen the allowlist or execute that call.
+                        # Recover only from already verified menu results.
+                        logger.warning(
+                            "Groq attempted a tool outside the selected "
+                            "allowlist; returning a verified fail-closed reply."
+                        )
+
+                        await inspect_unchecked_restaurant_menus(
+                            session,
+                            messages,
+                            current_turn_start,
+                            user_message,
+                            selected_tools
+                        )
+
+                        verified_reply = (
+                            build_verified_menu_reply(
+                                messages[current_turn_start:],
+                                user_profile,
+                                user_message
+                            )
+                            if is_menu_recommendation_request(user_message)
+                            else None
+                        )
+                        reply = verified_reply or build_safe_failure_reply(
+                            user_profile,
+                            user_message
+                        )
+
+                        messages.append({
+                            "role": "assistant",
+                            "content": reply
+                        })
+
+                        return {
+                            "reply": reply,
+                            "history": messages,
+                            "usage": usage
+                        }
 
                     if response.usage:
                         for key in usage:
