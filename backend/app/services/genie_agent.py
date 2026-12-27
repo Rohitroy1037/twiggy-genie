@@ -74,6 +74,64 @@ def _rate_limit_retry_seconds(error):
     return 60.0
 
 
+def compact_messages_for_model(messages, max_chars=18000):
+    """Bound prompt history while retaining system instructions and latest user request.
+
+    Old tool outputs are the largest source of accidental prompt growth. Keep
+    recent context, cap historical tool payloads, and never alter system rules.
+    """
+    if not messages:
+        return messages
+
+    compacted = [dict(message) for message in messages]
+    system_messages = [
+        message for message in compacted if message.get("role") == "system"
+    ]
+    non_system = [
+        message for message in compacted if message.get("role") != "system"
+    ]
+
+    # Keep the most recent conversational turns. Tool call/result messages
+    # remain in their original order so the API never receives orphaned calls.
+    kept = []
+    running_chars = sum(
+        len(str(message.get("content") or "")) for message in system_messages
+    )
+
+    for message in reversed(non_system):
+        item = dict(message)
+        content = item.get("content")
+        if isinstance(content, str) and item.get("role") == "tool":
+            if len(content) > 1200:
+                item["content"] = content[:1200] + "\\n[Earlier menu/tool output shortened]"
+        elif isinstance(content, str) and item.get("role") == "assistant":
+            if len(content) > 1800 and not item.get("tool_calls"):
+                item["content"] = content[:1800] + "\\n[Earlier assistant response shortened]"
+
+        item_size = len(str(item.get("content") or "")) + len(
+            str(item.get("tool_calls") or "")
+        )
+        if running_chars + item_size > max_chars and kept:
+            break
+        kept.append(item)
+        running_chars += item_size
+
+    kept.reverse()
+
+    # Always preserve the latest user request even if it alone exceeds budget.
+    latest_user = next(
+        (message for message in reversed(non_system)
+         if message.get("role") == "user"),
+        None,
+    )
+    if latest_user and not any(
+        message is latest_user or message == latest_user for message in kept
+    ):
+        kept.append(dict(latest_user))
+
+    return system_messages + kept
+
+
 async def create_completion_with_fallback(client, request_arguments):
     """Try configured Groq models only when the current model is rate-limited."""
     candidates = []
@@ -1867,6 +1925,10 @@ async def run_genie_agent(
                 )
 
                 seen_restaurant_searches = set()
+
+                # Bound accumulated chat/menu history before every LLM call.
+                # This prevents Groq TPM 413 errors on long ordering sessions.
+                messages = compact_messages_for_model(messages)
 
                 for attempt in range(5):
                     request_arguments = {
