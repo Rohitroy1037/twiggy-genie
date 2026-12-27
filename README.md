@@ -394,6 +394,29 @@ Never commit production secrets to the repository. The Render blueprint intentio
 
 Production frontend and backend deployment URLs are now recorded above. The frontend returns HTTP 200; the API and MCP services are live on Render, and the API has successfully established Streamable HTTP MCP sessions and invoked tools.
 
+
+## Test login and environment setup
+
+There are no shared production demo credentials committed to this repository. Create your own account through the application's sign-up flow using a test email address and a password you control. Choose a diet, allergen list, city and budget for that test account. Then sign in with the same credentials. Do not publish real user credentials in this README, issue tracker, screenshots or source control.
+
+Environment variable templates are provided at:
+
+- `backend/.env.example` — MongoDB, JWT, Groq, MCP, CORS and evaluation configuration.
+- `frontend/.env.example` — frontend API base URL.
+
+Copy the relevant example file to an untracked `.env` file for local development and replace placeholders with your own values. Production secrets are configured in Render/Vercel environment settings, not in Git. Never use the example placeholders as real credentials.
+
+## AI usage log
+
+AI assistance was used during development for implementation support, debugging, test design, documentation and review. The application uses a Groq-hosted language model at runtime for conversational intent interpretation and tool selection. The model interacts with the application through the defined MCP tools; database-backed services remain responsible for retrieving menu data and validating cart/order operations.
+
+Examples of AI-assisted development work included:
+- Reviewing and debugging FastAPI, MCP and Next.js integration.
+- Improving tool selection, multi-turn menu context handling and model rate-limit fallback.
+- Drafting and refining automated regression tests and project documentation.
+
+AI-generated suggestions were reviewed and integrated into the codebase; automated tests and production smoke checks were used to validate important workflows. AI assistance does not replace the application's deterministic authorization, dietary/allergen, budget, preview and order-confirmation checks.
+
 ## Current Limitations
 
 The following limitations are relevant to the current implementation:
