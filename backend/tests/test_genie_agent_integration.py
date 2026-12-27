@@ -307,7 +307,9 @@ def test_tool_loop_fallback_never_places_order(monkeypatch):
 
     assert result["reply"]
     assert "No order has been placed" in result["reply"]
+    # The model may request the same search repeatedly, but the agent
+    # executes an equivalent restaurant search only once per turn.
     assert fake_groq.call_count == 5
-    assert called_tools == ["search_restaurants"] * 5
+    assert called_tools == ["search_restaurants"]
     assert "place_order" not in called_tools
     assert fake_groq.closed is True
