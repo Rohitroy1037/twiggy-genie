@@ -330,3 +330,73 @@ def test_unrequested_regular_variant_is_not_selected_for_large_request():
     )
 
     assert match["status"] == "not_found"
+
+
+def test_identical_duplicate_menu_rows_collapse_to_one_cart_item():
+    history = _menu_history_for_cart_test()
+    history[2]["content"] = json.dumps({
+        "restaurant": {"id": "dosa-21", "name": "Dosa Cafe 21"},
+        "dishes": [
+            {
+                "id": "vada-pav-special-1",
+                "name": "Vada Pav (Special)",
+                "price": 138,
+                "rating": 4.4,
+                "veg_type": "veg",
+                "allergens": ["gluten", "peanut"],
+            },
+            {
+                "id": "vada-pav-special-2",
+                "name": "Vada Pav (Special)",
+                "price": 138,
+                "rating": 3.9,
+                "veg_type": "veg",
+                "allergens": ["gluten", "peanut"],
+            },
+        ],
+    })
+
+    match = genie_agent.find_historical_menu_dish(
+        "add Vada Pav (Special) at Dosa Cafe 21",
+        history,
+    )
+
+    assert match["status"] == "matched"
+    assert match["dish"]["id"] == "vada-pav-special-1"
+    assert match["dish"]["rating"] == 4.4
+
+
+def test_same_name_and_price_but_different_allergens_stays_ambiguous():
+    history = _menu_history_for_cart_test()
+    history[2]["content"] = json.dumps({
+        "restaurant": {"id": "dosa-21", "name": "Dosa Cafe 21"},
+        "dishes": [
+            {
+                "id": "vada-pav-special-1",
+                "name": "Vada Pav (Special)",
+                "price": 138,
+                "rating": 4.4,
+                "veg_type": "veg",
+                "allergens": ["gluten", "peanut"],
+            },
+            {
+                "id": "vada-pav-special-2",
+                "name": "Vada Pav (Special)",
+                "price": 138,
+                "rating": 3.9,
+                "veg_type": "veg",
+                "allergens": ["gluten"],
+            },
+        ],
+    })
+
+    match = genie_agent.find_historical_menu_dish(
+        "add Vada Pav (Special) at Dosa Cafe 21",
+        history,
+    )
+
+    assert match["status"] == "ambiguous"
+    assert {tuple(option["allergens"]) for option in match["options"]} == {
+        ("gluten", "peanut"),
+        ("gluten",),
+    }
