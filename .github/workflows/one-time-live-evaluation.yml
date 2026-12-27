@@ -73,19 +73,23 @@ jobs:
           import time
           import httpx
 
-          url = os.environ["MCP_URL"]
+          # Probe the service root, not /mcp. A GET to the MCP
+          # Streamable HTTP endpoint opens a standalone SSE stream; closing
+          # this short-lived probe can produce a noisy ClosedResourceError.
+          mcp_url = os.environ["MCP_URL"].rstrip("/")
+          service_url = mcp_url.removesuffix("/mcp")
           last_error = None
           for attempt in range(30):
               try:
-                  response = httpx.get(url, timeout=10)
+                  response = httpx.get(service_url, timeout=10)
                   if response.status_code < 500:
                       print(
-                          "MCP endpoint is responding:",
+                          "MCP service is responding:",
                           response.status_code
                       )
                       break
                   last_error = RuntimeError(
-                      f"MCP returned HTTP {response.status_code}"
+                      f"MCP service root returned HTTP {response.status_code}"
                   )
               except Exception as error:
                   last_error = error
