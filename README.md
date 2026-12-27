@@ -317,6 +317,9 @@ Run the focused authentication tests and offline checks:
 python -m pytest -q tests/test_auth.py
 python -m tests.test_order_regression
 python -m tests.test_offline
+python -m pytest -q tests/test_evaluator.py
+python -m pytest -q tests/test_genie_agent_integration.py
+python -m pytest -q tests/test_genie_agent_menu_integration.py tests/test_genie_agent_safety.py
 ```
 
 ### Intent-Based Evaluation
