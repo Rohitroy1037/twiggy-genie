@@ -1,5 +1,3 @@
-import pytest
-
 from app.routes.genie import parse_tool_calls
 
 
