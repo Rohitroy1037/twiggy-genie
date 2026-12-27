@@ -89,7 +89,7 @@ def rate_limit_retry_after(error):
                 return value
 
     message = str(error)
-    match = re.search(r"try again in\\s+([0-9hms ]+)", message, re.IGNORECASE)
+    match = re.search(r"try again in\s+([0-9hms ]+)", message, re.IGNORECASE)
     return match.group(1).strip() if match else None
 
 
