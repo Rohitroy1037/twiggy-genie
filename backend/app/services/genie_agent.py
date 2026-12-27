@@ -755,7 +755,7 @@ def _safe_markdown_cell(value):
     )
 
 
-def build_verified_menu_reply(tool_messages, user_profile):
+def build_verified_menu_reply(tool_messages, user_profile, user_message=None):
     tool_names_by_id = {}
 
     for message in tool_messages:
@@ -810,9 +810,34 @@ def build_verified_menu_reply(tool_messages, user_profile):
     if not verified_menus:
         return None
 
-    lines = [
+    requested_dish_found = False
+    request_text = (user_message or "").lower()
+    if request_text:
+        for menu in verified_menus:
+            for dish in menu["dishes"]:
+                dish_name = dish.get("name") if isinstance(dish, dict) else None
+                if isinstance(dish_name, str) and dish_name.strip():
+                    if re.search(
+                        r"\\b" + re.escape(dish_name.strip().lower()) + r"\\b",
+                        request_text
+                    ):
+                        requested_dish_found = True
+                        break
+            if requested_dish_found:
+                break
+
+    lines = []
+    if user_message and not requested_dish_found and is_menu_recommendation_request(user_message):
+        lines.append(
+            "I could not verify the exact dish you requested in the menus "
+            "checked. The options below are alternatives actually returned "
+            "by those restaurant menus; unchecked restaurants are not "
+            "confirmed to have or not have the dish."
+        )
+
+    lines.append(
         "Here are the menu items returned by the restaurant menu service:"
-    ]
+    )
 
     displayed_count = 0
 
@@ -1237,6 +1262,8 @@ async def run_genie_agent(
                     selected_tools
                 )
 
+                seen_restaurant_searches = set()
+
                 for attempt in range(5):
                     request_arguments = {
                         "model": MODEL_NAME,
@@ -1276,7 +1303,8 @@ async def run_genie_agent(
                         if is_menu_recommendation_request(user_message):
                             verified_reply = build_verified_menu_reply(
                                 messages[current_turn_start:],
-                                user_profile
+                                user_profile,
+                                user_message
                             )
 
                             if verified_reply is not None:
@@ -1351,18 +1379,51 @@ async def run_genie_agent(
                                     and cuisine.strip().lower() in dietary_terms
                                 ):
                                     arguments["cuisine"] = None
+                                elif isinstance(cuisine, str) and cuisine.strip():
+                                    requested_cuisine = cuisine.strip().lower()
+                                    if not re.search(
+                                        r"\\b" + re.escape(requested_cuisine) + r"\\b",
+                                        user_message.lower()
+                                    ):
+                                        # Do not let the model invent a cuisine
+                                        # filter that the user never requested.
+                                        arguments["cuisine"] = None
 
-                                if (
-                                    "is_open" in arguments
-                                    and arguments.get("is_open") is None
-                                ):
-                                    arguments["is_open"] = True
+                                # Restaurant discovery must return currently
+                                # open options, even if the model omits this.
+                                arguments["is_open"] = True
 
                             arguments = apply_explicit_menu_filters(
                                 tool_name,
                                 arguments,
                                 user_message
                             )
+
+                            if tool_name == "search_restaurants":
+                                search_key = json.dumps(
+                                    arguments,
+                                    sort_keys=True,
+                                    ensure_ascii=False
+                                )
+
+                                if search_key in seen_restaurant_searches:
+                                    result_text = json.dumps({
+                                        "error": (
+                                            "This equivalent restaurant search "
+                                            "was already performed. Use the "
+                                            "restaurants already returned and "
+                                            "inspect their menus instead of "
+                                            "repeating the search."
+                                        )
+                                    })
+                                    messages.append({
+                                        "role": "tool",
+                                        "tool_call_id": tool_call.id,
+                                        "content": result_text
+                                    })
+                                    continue
+
+                                seen_restaurant_searches.add(search_key)
 
                             tool_result = await session.call_tool(
                                 tool_name,
@@ -1403,7 +1464,8 @@ async def run_genie_agent(
                 verified_reply = (
                     build_verified_menu_reply(
                         messages[current_turn_start:],
-                        user_profile
+                        user_profile,
+                        user_message
                     )
                     if is_menu_recommendation_request(user_message)
                     else None
