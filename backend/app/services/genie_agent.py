@@ -937,6 +937,43 @@ def build_verified_menu_reply(tool_messages, user_profile, user_message=None):
     return "\n".join(lines)
 
 
+def build_safe_failure_reply(user_profile, user_message=None):
+    """Fail closed when the model cannot produce a verified response."""
+    allergens = user_profile.get("allergens") or []
+    labels = [
+        str(item).strip()
+        for item in allergens
+        if isinstance(item, str) and item.strip()
+    ]
+
+    if labels:
+        allergy_text = ", ".join(labels)
+        if user_message and is_menu_recommendation_request(user_message):
+            return (
+                "I couldn't verify any restaurant menu items for this request "
+                f"against your saved {allergy_text} allergy, so I won't guess "
+                "or recommend any unverified dishes. No order has been placed. "
+                "Please try again."
+            )
+        return (
+            f"I couldn't verify menu items against your saved "
+            f"{allergy_text} allergy, so I won't recommend any "
+            "unverified dishes. No order has been placed. Please try again."
+        )
+
+    if user_message and is_menu_recommendation_request(user_message):
+        return (
+            "I couldn't verify any restaurant menu items for this request, "
+            "so I won't guess dish names, prices, ratings, or allergen details. "
+            "No order has been placed. Please try again."
+        )
+
+    return (
+        "I couldn't generate a complete response. "
+        "No order has been placed. Please try again."
+    )
+
+
 def is_menu_recommendation_request(user_message):
     """
     Detect both broad menu requests and direct named-dish requests.
@@ -1293,11 +1330,42 @@ async def run_genie_agent(
                             exclude_none=True
                         )
 
-                        reply = (
-                            assistant_message.content
-                            or "Sorry, I could not prepare a reply. "
-                            "Please try again."
-                        )
+                        reply = (assistant_message.content or "").strip()
+
+                        # Some provider responses can be empty without raising
+                        # an exception. Retry briefly instead of returning a
+                        # generic failure immediately.
+                        if not reply:
+                            logger.warning(
+                                "Groq returned an empty assistant response "
+                                "(attempt %s/5).",
+                                attempt + 1
+                            )
+                            if attempt < 2:
+                                continue
+
+                            verified_reply = (
+                                build_verified_menu_reply(
+                                    messages[current_turn_start:],
+                                    user_profile,
+                                    user_message
+                                )
+                                if is_menu_recommendation_request(user_message)
+                                else None
+                            )
+                            reply = verified_reply or build_safe_failure_reply(
+                                user_profile,
+                                user_message
+                            )
+                            final_message["content"] = reply
+                            final_message.pop("reasoning", None)
+                            messages.append(final_message)
+
+                            return {
+                                "reply": reply,
+                                "history": messages,
+                                "usage": usage
+                            }
 
                         # Deterministic menu response validation.
                         if is_menu_recommendation_request(user_message):
@@ -1310,13 +1378,9 @@ async def run_genie_agent(
                             if verified_reply is not None:
                                 reply = verified_reply
                             else:
-                                reply = (
-                                    "I couldn't verify any restaurant menu "
-                                    "items for this request, so I won't "
-                                    "guess dish names, prices, ratings, or "
-                                    "allergen details. Please ask me to "
-                                    "open a restaurant's menu and I'll "
-                                    "check the returned dishes."
+                                reply = build_safe_failure_reply(
+                                    user_profile,
+                                    user_message
                                 )
 
                         final_message["content"] = reply
@@ -1472,7 +1536,8 @@ async def run_genie_agent(
                 )
 
                 reply = verified_reply or build_safe_failure_reply(
-                    user_profile
+                    user_profile,
+                    user_message
                 )
 
                 messages.append({
