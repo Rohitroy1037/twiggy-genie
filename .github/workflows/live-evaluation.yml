@@ -74,6 +74,7 @@ jobs:
           DELAY_SECONDS: ${{ inputs.delay_seconds }}
           INTENT_IDS: ${{ inputs.intent_ids }}
         run: |
+          export API_BASE_URL="${API_BASE_URL%/}"
           if [[ ! "$RUN_NAME" =~ ^[A-Za-z0-9_-]+$ ]]; then
             echo "RUN_NAME may contain only letters, numbers, underscores, and hyphens."
             exit 1
