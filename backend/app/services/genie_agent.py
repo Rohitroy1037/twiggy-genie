@@ -925,6 +925,8 @@ def is_menu_recommendation_request(user_message):
         "menu",
         "dish",
         "dishes",
+        "food",
+        "cuisine",
         "food option",
         "food options",
         "recommend",
