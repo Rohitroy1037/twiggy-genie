@@ -34,6 +34,18 @@ FOOD RULES:
 6. If the user asks for food recommendations, search restaurants first.
 7. Do not ask for a restaurant name when the user has not specified one.
 8. Select suitable restaurants from actual search results.
+8a. If the user names a specific dish (for example, chicken biryani),
+    treat it as the primary search target. Search restaurants once in
+    the user's city, then inspect menus from the returned restaurants.
+8b. Do not repeat broad searches in the same city with guessed cuisines
+    just because the first restaurant's menu lacks the requested dish.
+    Only use a cuisine filter when the user explicitly names a cuisine.
+8c. Do not select a restaurant based only on its rating. Verify the
+    requested dish in get_menu before saying it is available.
+8d. If the requested dish is not found in the menus actually checked,
+    say that it could not be verified and offer only alternatives
+    returned by those menus. Never imply that unchecked restaurants
+    have or do not have the dish.
 9. Use the user's saved city when searching unless another city is specified.
 10. Never invent restaurant names, dishes, prices or availability.
 11. Respect budget and delivery time constraints.
@@ -897,12 +909,23 @@ def build_verified_menu_reply(tool_messages, user_profile):
 
 
 def is_menu_recommendation_request(user_message):
+    """
+    Detect both broad menu requests and direct named-dish requests.
+
+    Examples:
+    - "show me the menu"
+    - "recommend dinner"
+    - "chicken biryani for two"
+    - "I'd like paneer tikka"
+    """
     message = (user_message or "").lower()
 
     menu_terms = [
         "menu",
         "dish",
         "dishes",
+        "food",
+        "cuisine",
         "food option",
         "food options",
         "recommend",
@@ -912,9 +935,35 @@ def is_menu_recommendation_request(user_message):
         "show me",
         "available food",
         "available dishes",
+        "something to eat",
+        "order food",
+        "i want",
+        "i'd like",
+        "i would like",
+        "can i get",
+        "get me",
+        "give me",
     ]
 
-    return any(term in message for term in menu_terms)
+    # Direct dish names must also trigger deterministic menu validation,
+    # even when the user does not say "menu", "dish", or "recommend".
+    food_terms = [
+        "biryani", "chicken", "mutton", "lamb", "fish", "prawn",
+        "shrimp", "egg", "paneer", "tofu", "dal", "rice",
+        "fried rice", "noodles", "pasta", "pizza", "burger",
+        "sandwich", "wrap", "roll", "thali", "curry", "kebab",
+        "tikka", " dosa", "idli", "paratha", "naan", "roti",
+        "samosa", "momos", "salad", "soup", "dessert", "cake",
+        "ice cream", "coffee", "tea"
+    ]
+
+    if any(term in message for term in menu_terms):
+        return True
+
+    return any(
+        re.search(r"\\b" + re.escape(term.strip()) + r"\\b", message)
+        for term in food_terms
+    )
 
 
 def get_groq_tools(tools_result, selected_tools):
@@ -1348,12 +1397,29 @@ async def run_genie_agent(
                             "content": result_text
                         })
 
+                # Preserve verified menu data if the model exhausts
+                # its tool iterations. Never replace real menu results
+                # with a generic tool-limit message.
+                verified_reply = (
+                    build_verified_menu_reply(
+                        messages[current_turn_start:],
+                        user_profile
+                    )
+                    if is_menu_recommendation_request(user_message)
+                    else None
+                )
+
+                reply = verified_reply or build_safe_failure_reply(
+                    user_profile
+                )
+
+                messages.append({
+                    "role": "assistant",
+                    "content": reply
+                })
+
                 return {
-                    "reply": (
-                        "I could not complete your request "
-                        "within the allowed tool-call limit. "
-                        "Please try again."
-                    ),
+                    "reply": reply,
                     "history": messages,
                     "usage": usage
                 }
