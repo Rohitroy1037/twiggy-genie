@@ -1,6 +1,7 @@
 import asyncio
 import json
 import os
+from uuid import uuid4
 
 import httpx
 from mcp import ClientSession
