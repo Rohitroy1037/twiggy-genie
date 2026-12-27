@@ -1377,6 +1377,21 @@ def _normalized_words(value: str) -> list:
     return re.findall(r"[a-z0-9]+", (value or "").lower())
 
 
+def _parse_price_amount(value):
+    """Parse numeric menu prices whether stored as numbers or currency strings."""
+    if isinstance(value, (int, float)):
+        return float(value)
+    if not isinstance(value, str):
+        return None
+    match = re.search(r"\\d+(?:,\\d{3})*(?:\\.\\d+)?", value.replace(",", ""))
+    if not match:
+        return None
+    try:
+        return float(match.group(0))
+    except ValueError:
+        return None
+
+
 def find_historical_menu_dish(user_message: str, history: list):
     """Resolve a requested dish only from a verified menu tool result in this chat."""
     tool_names_by_id = {}
@@ -1445,9 +1460,8 @@ def find_historical_menu_dish(user_message: str, history: list):
     )
     for restaurant, dish in menu_items:
         if requested_exact_price is not None:
-            try:
-                dish_price = float(dish.get("price"))
-            except (TypeError, ValueError):
+            dish_price = _parse_price_amount(dish.get("price"))
+            if dish_price is None:
                 continue
             if abs(dish_price - requested_exact_price) > 0.009:
                 continue
