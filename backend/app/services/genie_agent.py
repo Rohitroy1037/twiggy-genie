@@ -818,7 +818,7 @@ def build_verified_menu_reply(tool_messages, user_profile, user_message=None):
                 dish_name = dish.get("name") if isinstance(dish, dict) else None
                 if isinstance(dish_name, str) and dish_name.strip():
                     if re.search(
-                        r"\\b" + re.escape(dish_name.strip().lower()) + r"\\b",
+                        r"\b" + re.escape(dish_name.strip().lower()) + r"\b",
                         request_text
                     ):
                         requested_dish_found = True
