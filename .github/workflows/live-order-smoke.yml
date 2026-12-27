@@ -1,0 +1,66 @@
+name: Live MCP order lifecycle smoke test
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/live-order-smoke.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  order-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install backend dependencies
+        working-directory: backend
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Verify deployed API health
+        env:
+          API_BASE_URL: https://twiggy-genie-api-b9pn.onrender.com
+        run: |
+          python - <<'PY'
+          import os
+          import httpx
+
+          response = httpx.get(
+              os.environ["API_BASE_URL"].rstrip("/") + "/health",
+              timeout=20
+          )
+          response.raise_for_status()
+          if response.json().get("status") != "healthy":
+              raise SystemExit("Deployed API is not healthy")
+          print("Deployed API health check passed.")
+          PY
+
+      - name: Run standard and high-value MCP order lifecycle tests
+        working-directory: backend
+        env:
+          API_BASE_URL: https://twiggy-genie-api-b9pn.onrender.com
+          MCP_URL: https://twiggy-genie-mcp-tk32.onrender.com/mcp
+        run: python live_order_smoke.py | tee live-order-smoke-results.json
+
+      - name: Upload order smoke report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: twiggy-genie-live-order-smoke
+          path: backend/live-order-smoke-results.json
+          if-no-files-found: warn
