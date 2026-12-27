@@ -1310,7 +1310,7 @@ async def inspect_unchecked_restaurant_menus(
 def is_explicit_add_to_cart_intent(user_message: str) -> bool:
     message = (user_message or "").lower()
     return bool(re.search(
-        r"\\b(add|put .* in (?:my )?cart|order for me|order me|place .* in cart)\\b",
+        r"\b(add|put .* in (?:my )?cart|order for me|order me|place .* in cart)\b",
         message
     ))
 
