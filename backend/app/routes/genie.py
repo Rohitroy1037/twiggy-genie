@@ -37,6 +37,26 @@ def trim_history(history: list):
     return history[start:]
 
 
+def parse_tool_calls(messages: list):
+    calls = []
+
+    for message in messages:
+        if message.get("role") != "assistant":
+            continue
+
+        for tool_call in message.get("tool_calls", []):
+            function = tool_call.get("function", {})
+            if not isinstance(function, dict):
+                continue
+
+            calls.append({
+                "name": function.get("name"),
+                "arguments": function.get("arguments", "{}")
+            })
+
+    return calls
+
+
 def parse_tool_results(messages: list):
     results = []
 
@@ -122,5 +142,7 @@ async def chat(
         "session_id": session_id,
         "reply": result["reply"],
         "preview": preview,
-        "tool_results": turn_results
+        "tool_calls": parse_tool_calls(full_history[turn_start:]),
+        "tool_results": turn_results,
+        "usage": result.get("usage", {})
     }
