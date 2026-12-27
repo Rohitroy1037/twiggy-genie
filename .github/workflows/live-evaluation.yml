@@ -56,6 +56,8 @@ jobs:
           import httpx
 
           base_url = os.environ["API_BASE_URL"].rstrip("/")
+          if not base_url.startswith("https://"):
+              raise SystemExit("Use the deployed HTTPS API URL.")
           response = httpx.get(f"{base_url}/health", timeout=20)
           response.raise_for_status()
           payload = response.json()
@@ -72,6 +74,10 @@ jobs:
           DELAY_SECONDS: ${{ inputs.delay_seconds }}
           INTENT_IDS: ${{ inputs.intent_ids }}
         run: |
+          if [[ ! "$RUN_NAME" =~ ^[A-Za-z0-9_-]+$ ]]; then
+            echo "RUN_NAME may contain only letters, numbers, underscores, and hyphens."
+            exit 1
+          fi
           args=(--run "$RUN_NAME" --delay "$DELAY_SECONDS")
           if [ -n "$INTENT_IDS" ]; then
             args+=(--ids "$INTENT_IDS")
@@ -89,11 +95,14 @@ jobs:
           import os
           from pathlib import Path
 
+          run_name = os.environ["RUN_NAME"]
+          if not run_name.replace("_", "").replace("-", "").isalnum():
+              raise SystemExit("Invalid RUN_NAME.")
           path = (
               Path("..")
               / "evaluations"
               / "runs"
-              / os.environ["RUN_NAME"]
+              / run_name
               / "results.json"
           )
           data = json.loads(path.read_text(encoding="utf-8"))
