@@ -3,6 +3,8 @@ import os
 import json
 import asyncio
 
+import httpx
+
 from dotenv import load_dotenv
 from mcp import ClientSession
 from mcp.client.streamable_http import streamablehttp_client
@@ -14,6 +16,7 @@ load_dotenv()
 
 JWT_TOKEN = os.getenv("TEST_HIGH_VALUE_TOKEN")
 MCP_URL = "http://127.0.0.1:8001/mcp"
+API_BASE_URL = os.getenv("API_BASE_URL", "http://127.0.0.1:8000")
 
 DISH_ID = "D0220"
 QUANTITY = 6
@@ -178,15 +181,20 @@ async def main():
             # STEP 5: Second explicit confirmation
             print("\n[5] Sending second explicit confirmation...")
 
-            token_result = await session.call_tool(
-                "confirm_high_value_order",
-                {"confirmation_id": confirmation_id}
-            )
-            if token_result.isError:
-                raise AssertionError(
-                    "Second confirmation token could not be issued"
+            async with httpx.AsyncClient(timeout=10) as client:
+                token_response = await client.post(
+                    f"{API_BASE_URL}/api/orders/confirm-high-value",
+                    headers=headers,
+                    json={"confirmation_id": confirmation_id}
                 )
-            token_data = json.loads(get_response_text(token_result))
+
+            if token_response.status_code != 200:
+                raise AssertionError(
+                    "Second confirmation token could not be issued: "
+                    f"{token_response.status_code} {token_response.text}"
+                )
+
+            token_data = token_response.json()
             second_token = token_data["high_value_confirmation_token"]
 
             second_result = await session.call_tool(
