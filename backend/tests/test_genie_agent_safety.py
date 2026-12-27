@@ -505,3 +505,42 @@ def test_same_dish_variant_without_price_remains_ambiguous():
     )
 
     assert match["status"] == "ambiguous"
+
+
+def test_price_parser_accepts_currency_formatted_menu_prices():
+    assert genie_agent._parse_price_amount("₹343") == 343.0
+    assert genie_agent._parse_price_amount("Rs. 1,234.50") == 1234.50
+    assert genie_agent._parse_price_amount(286) == 286.0
+
+
+def test_exact_price_disambiguation_accepts_currency_formatted_menu_price():
+    history = _menu_history_for_cart_test()
+    history[2]["content"] = json.dumps({
+        "restaurant": {"id": "chaat-1", "name": "Chaat Hub 1"},
+        "dishes": [
+            {
+                "id": "lemon-special-286",
+                "name": "Lemon Rice (Special)",
+                "price": "₹286",
+                "rating": 4.5,
+                "veg_type": "veg",
+                "allergens": ["peanut"],
+            },
+            {
+                "id": "lemon-special-343",
+                "name": "Lemon Rice (Special)",
+                "price": "₹343",
+                "rating": 3.4,
+                "veg_type": "veg",
+                "allergens": ["peanut"],
+            },
+        ],
+    })
+
+    match = genie_agent.find_historical_menu_dish(
+        "add Lemon Rice (Special) at Chaat Hub 1 (₹343)",
+        history,
+    )
+
+    assert match["status"] == "matched"
+    assert match["dish"]["id"] == "lemon-special-343"
