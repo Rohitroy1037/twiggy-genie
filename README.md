@@ -83,7 +83,7 @@ Twiggy Genie provides eight MCP tools that allow compatible AI clients to intera
 | `add_to_cart`        | Add items to the cart or remove existing items.    |
 | `view_cart`          | Retrieve the current cart details.                 |
 | `preview_order`      | Generate an order summary before checkout.         |
-| `confirm_high_value_order` | Record the separate second confirmation for orders above ₹2,000. |
+
 | `place_order`        | Place an order after the required confirmation.    |
 | `track_order`        | Retrieve the status of an existing order.          |
 | `cancel_order`       | Cancel an eligible order.                          |
