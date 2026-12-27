@@ -1416,7 +1416,7 @@ def find_historical_menu_dish(user_message: str, history: list):
     # If the user specifies a displayed price (e.g. "₹343" or "Rs 343"),
     # use it as an exact disambiguator. Do not confuse it with a max budget.
     requested_price_match = re.search(
-        r"(?:₹|rs\\.?\\s*)(\\d+(?:\\.\\d+)?)",
+        r"(?:₹|rs\.?\s*)(\d+(?:\.\d+)?)",
         (user_message or "").lower().replace(",", "")
     )
     requested_exact_price = (
