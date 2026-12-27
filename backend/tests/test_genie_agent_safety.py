@@ -400,3 +400,42 @@ def test_same_name_and_price_but_different_allergens_stays_ambiguous():
         ("gluten", "peanut"),
         ("gluten",),
     }
+
+
+def test_prompt_compaction_preserves_system_and_latest_user_message():
+    history = [
+        {"role": "system", "content": "SYSTEM RULES MUST STAY"},
+        {"role": "user", "content": "old request"},
+        {"role": "tool", "tool_call_id": "old", "content": "x" * 5000},
+        {"role": "assistant", "content": "old response"},
+        {"role": "user", "content": "preview my order"},
+    ]
+
+    compacted = genie_agent.compact_messages_for_model(
+        history,
+        max_chars=2500,
+    )
+
+    assert compacted[0]["role"] == "system"
+    assert compacted[0]["content"] == "SYSTEM RULES MUST STAY"
+    assert compacted[-1]["role"] == "user"
+    assert compacted[-1]["content"] == "preview my order"
+    assert sum(len(str(item.get("content") or "")) for item in compacted) < 3000
+
+
+def test_prompt_compaction_keeps_recent_tool_call_and_result_order():
+    history = [
+        {"role": "system", "content": "rules"},
+        {"role": "user", "content": "old"},
+        {"role": "assistant", "tool_calls": [{"id": "c1"}]},
+        {"role": "tool", "tool_call_id": "c1", "content": "x" * 4000},
+        {"role": "user", "content": "preview my order"},
+    ]
+
+    compacted = genie_agent.compact_messages_for_model(
+        history,
+        max_chars=2500,
+    )
+    roles = [item["role"] for item in compacted]
+    assert roles.index("assistant") < roles.index("tool")
+    assert compacted[-1]["content"] == "preview my order"
