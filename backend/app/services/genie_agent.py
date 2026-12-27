@@ -192,6 +192,10 @@ CART MANAGEMENT:
 34. When the user confirms an assistant's explicit
     add-to-cart question, add only the dish that was
     previously discussed. Never invent a dish_id.
+34a. For a direct request to add/order a dish, resolve its exact dish_id
+    from a verified get_menu result already present in this conversation.
+    Never infer or fabricate an ID. If multiple menu items match, ask
+    the user to choose. Adding to cart is not placing an order.
 
 ALLERGEN SAFETY:
 35. Never invent food properties such as gluten-free,
@@ -371,7 +375,7 @@ def select_tools(user_message: str):
         selected_tools.add("view_cart")
 
     if any(word in message for word in [
-        "add", "put in cart", "add to cart"
+        "add", "put in cart", "add to cart", "order for me", "order me"
     ]):
         selected_tools.update({"add_to_cart", "view_cart"})
 
@@ -1303,6 +1307,206 @@ async def inspect_unchecked_restaurant_menus(
         inspected += 1
 
 
+def is_explicit_add_to_cart_intent(user_message: str) -> bool:
+    message = (user_message or "").lower()
+    return bool(re.search(
+        r"\\b(add|put .* in (?:my )?cart|order for me|order me|place .* in cart)\\b",
+        message
+    ))
+
+
+def _normalized_words(value: str) -> list:
+    return re.findall(r"[a-z0-9]+", (value or "").lower())
+
+
+def find_historical_menu_dish(user_message: str, history: list):
+    """Resolve a requested dish only from a verified menu tool result in this chat."""
+    tool_names_by_id = {}
+    menu_items = []
+
+    for message in history or []:
+        if message.get("role") == "assistant":
+            for call in message.get("tool_calls", []):
+                function = call.get("function", {})
+                tool_names_by_id[call.get("id")] = function.get("name")
+            continue
+
+        if message.get("role") != "tool":
+            continue
+        if tool_names_by_id.get(message.get("tool_call_id")) != "get_menu":
+            continue
+
+        try:
+            result = json.loads(message.get("content") or "{}")
+        except (json.JSONDecodeError, TypeError):
+            continue
+
+        restaurant = result.get("restaurant") if isinstance(result, dict) else None
+        dishes = result.get("dishes") if isinstance(result, dict) else None
+        if not isinstance(restaurant, dict) or not isinstance(dishes, list):
+            continue
+
+        for dish in dishes:
+            if isinstance(dish, dict) and dish.get("id") and dish.get("name"):
+                menu_items.append((restaurant, dish))
+
+    if not menu_items:
+        return {"status": "not_found"}
+
+    request_words = set(_normalized_words(user_message))
+    stop_words = {
+        "add", "order", "for", "me", "please", "from", "the", "a", "an",
+        "i", "want", "get", "to", "my", "cart", "put", "in"
+    }
+    request_food_words = request_words - stop_words
+
+    # If the user names a restaurant, only use menu rows from that restaurant.
+    named_restaurants = []
+    for restaurant, dish in menu_items:
+        restaurant_words = set(_normalized_words(restaurant.get("name", "")))
+        meaningful = restaurant_words - {"cafe", "restaurant", "the"}
+        if meaningful and meaningful.issubset(request_words):
+            named_restaurants.append((restaurant, dish))
+    if named_restaurants:
+        menu_items = named_restaurants
+
+    candidates = []
+    for restaurant, dish in menu_items:
+        dish_words = set(_normalized_words(dish.get("name", "")))
+        core_words = dish_words - {"large", "small", "regular", "special"}
+        if core_words and core_words.issubset(request_food_words):
+            candidates.append((restaurant, dish))
+
+    if not candidates:
+        return {"status": "not_found"}
+
+    # Carry forward a clearly stated variant from the immediately preceding
+    # user turns (e.g. "butter chicken large") when the follow-up shortens it.
+    prior_user_text = " ".join(
+        str(item.get("content") or "").lower()
+        for item in (history or [])
+        if item.get("role") == "user"
+    )
+    prior_words = set(_normalized_words(prior_user_text))
+    candidates.sort(
+        key=lambda pair: (
+            len(set(_normalized_words(pair[1].get("name", ""))) & prior_words),
+            len(_normalized_words(pair[1].get("name", "")))
+        ),
+        reverse=True
+    )
+
+    best_score = (
+        len(set(_normalized_words(candidates[0][1].get("name", ""))) & prior_words),
+        len(_normalized_words(candidates[0][1].get("name", "")))
+    )
+    best = [
+        pair for pair in candidates
+        if (
+            len(set(_normalized_words(pair[1].get("name", ""))) & prior_words),
+            len(_normalized_words(pair[1].get("name", "")))
+        ) == best_score
+    ]
+
+    unique = {}
+    for restaurant, dish in best:
+        unique[dish["id"]] = (restaurant, dish)
+
+    if len(unique) != 1:
+        return {
+            "status": "ambiguous",
+            "options": [
+                {
+                    "restaurant": restaurant.get("name"),
+                    "dish": dish.get("name"),
+                    "price": dish.get("price")
+                }
+                for restaurant, dish in unique.values()
+            ]
+        }
+
+    restaurant, dish = next(iter(unique.values()))
+    return {
+        "status": "matched",
+        "restaurant": restaurant,
+        "dish": dish
+    }
+
+
+async def add_historically_verified_dish_to_cart(
+    session,
+    user_message: str,
+    history: list,
+    user_profile: dict
+):
+    if not is_explicit_add_to_cart_intent(user_message):
+        return None
+
+    match = find_historical_menu_dish(user_message, history)
+    if match["status"] == "not_found":
+        return None
+
+    if match["status"] == "ambiguous":
+        options = match.get("options", [])
+        lines = [
+            "I found more than one matching menu item. Please tell me which one to add:"
+        ]
+        for option in options:
+            lines.append(
+                f"- {option['dish']} at {option['restaurant']} "
+                f"(₹{option['price']})"
+            )
+        return "\\n".join(lines)
+
+    dish = match["dish"]
+    restaurant = match["restaurant"]
+
+    if not is_menu_dish_allowed_for_profile(dish, user_profile):
+        return (
+            f"I can't add {dish.get('name')} from {restaurant.get('name')} "
+            "because its menu data does not satisfy your saved diet/allergen "
+            "checks. No item was added."
+        )
+
+    tool_call_id = str(uuid.uuid4())
+    arguments = {"dish_id": str(dish["id"]), "quantity": 1}
+    tool_result = await session.call_tool("add_to_cart", arguments)
+    result_text = get_tool_result_text(tool_result)
+
+    history.append({
+        "role": "assistant",
+        "content": None,
+        "tool_calls": [{
+            "id": tool_call_id,
+            "type": "function",
+            "function": {
+                "name": "add_to_cart",
+                "arguments": json.dumps(arguments)
+            }
+        }]
+    })
+    history.append({
+        "role": "tool",
+        "tool_call_id": tool_call_id,
+        "content": result_text
+    })
+
+    if tool_result.isError:
+        return (
+            f"I couldn't add {dish.get('name')} to your cart. "
+            f"The cart service returned: {result_text}"
+        )
+
+    return (
+        f"Added **{dish.get('name')}** from **{restaurant.get('name')}** "
+        f"to your cart. Listed price: ₹{dish.get('price')}. "
+        "No order has been placed. If you want to continue, ask me to "
+        "review your cart; I'll show the order preview before any order "
+        "can be placed. Please confirm ingredients and cross-contamination "
+        "risk with the restaurant because menu allergen data is not a safety guarantee."
+    )
+
+
 async def run_genie_agent(
     user_message: str,
     jwt_token: str,
@@ -1519,6 +1723,30 @@ async def run_genie_agent(
 
                     return {
                         "reply": reply,
+                        "history": messages,
+                        "usage": usage
+                    }
+
+                # ------------------------------------------
+                # VERIFIED CONTEXTUAL ADD-TO-CART
+                # ------------------------------------------
+                # Use the exact dish ID from a previously returned get_menu
+                # result. The cart service independently rechecks the user's
+                # diet/allergens and budget before changing the cart.
+                contextual_cart_reply = await add_historically_verified_dish_to_cart(
+                    session,
+                    user_message,
+                    conversation_history,
+                    user_profile
+                )
+                if contextual_cart_reply is not None:
+                    messages.extend(conversation_history[len(history or []):])
+                    messages.append({
+                        "role": "assistant",
+                        "content": contextual_cart_reply
+                    })
+                    return {
+                        "reply": contextual_cart_reply,
                         "history": messages,
                         "usage": usage
                     }
