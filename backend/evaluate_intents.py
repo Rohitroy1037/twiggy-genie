@@ -232,7 +232,7 @@ def find_chosen_dishes(reply, tool_calls, tool_results):
             numeric_values = {
                 float(value.replace(",", ""))
                 for value in re.findall(
-                    r"(?<![\w.])(?:₹\s*)?(\\d+(?:,\\d{3})*(?:\.\\d{1,2})?)(?![\w.])",
+                    r"(?<![\w.])(?:₹\s*)?(\d+(?:,\d{3})*(?:\.\d{1,2})?)(?![\w.])",
                     line
                 )
             }
