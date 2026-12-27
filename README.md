@@ -341,7 +341,7 @@ Use `--source path/to/results.json` to select another saved results file. The re
 
 ### Fresh live 40-intent evaluation
 
-After deploying the API and MCP services, open **GitHub → Actions → Live 40-intent evaluation → Run workflow**. Enter the public HTTPS Render API URL, use a new run name such as `fresh-40`, and leave the delay at 20 seconds unless the Groq account requires a longer interval. Leave intent IDs blank to run all 40 intents. The workflow checks `/health`, calls the deployed evaluation endpoint, and uploads the full report as an artifact. The deployed API must have valid MongoDB, JWT, Groq, and remote MCP environment variables.
+After deploying the API and MCP services, open **GitHub → Actions → Live 40-intent evaluation → Run workflow**. Enter the public HTTPS Render API URL, use a new run name such as `fresh-40`, and leave the delay at 20 seconds unless the Groq account requires a longer interval. Leave intent IDs blank to run all 40 intents. The workflow checks `/health`, creates an isolated evaluation user, and sends each intent to the deployed authenticated `/api/genie/chat` endpoint. The API executes Groq and the remote MCP server using its Render environment, so no Groq API key is needed in GitHub Actions. The full report is uploaded as an artifact.
 
 Evaluation reports are saved in:
 
@@ -376,7 +376,7 @@ Never commit production secrets to the repository. The Render blueprint intentio
 | MCP Server      | Render        | Add deployed MCP URL      |
 | Database        | MongoDB Atlas | Managed database          |
 
-Replace the placeholders with the actual deployment URLs after deployment and verification.
+Production frontend and backend deployment URLs are now recorded above. The frontend returns HTTP 200; the API and MCP services are live on Render, and the API has successfully established Streamable HTTP MCP sessions and invoked tools.
 
 ## Current Limitations
 
@@ -413,11 +413,11 @@ Before submitting or deploying the project, verify each item against the current
 - [x] Evaluator, Genie safety, menu-integration, and agent fallback regression tests pass in GitHub Actions.
 - [x] Offline re-scoring of the latest saved 40-intent run is automated in GitHub Actions.
 - [ ] Verify production environment variables and secret handling.
-- [ ] Verify the deployed FastAPI health endpoint.
+- [x] Verify the deployed FastAPI health endpoint (HTTP 200).
 - [ ] Verify remote MCP authentication and execute all eight tools.
 - [ ] Verify frontend-to-backend communication in the deployed environment.
 - [ ] Complete a fresh 40-intent evaluation against the latest code and review failures.
-- [ ] Add verified production deployment URLs.
+- [x] Add verified production deployment URLs.
 - [ ] Complete a final end-to-end walkthrough, including high-value double confirmation and order lifecycle.
 
 ## Conclusion
@@ -432,5 +432,5 @@ By combining an AI agent, MCP tools, REST APIs, and MongoDB, the project provide
 
 **Project:** Twiggy Genie
 **Category:** AI / Generative AI / Full-Stack Development / MCP
-**Status:** Development and evaluation; production deployment pending
+**Status:** Deployed to Vercel and Render; fresh live 40-intent evaluation and final order walkthrough pending
 **Repository:** https://github.com/Rohitroy1037/twiggy-genie
