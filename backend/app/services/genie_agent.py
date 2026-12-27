@@ -1420,9 +1420,48 @@ def find_historical_menu_dish(user_message: str, history: list):
         ) == best_score
     ]
 
+    # Collapse duplicate database rows that are indistinguishable to a
+    # customer and operationally equivalent for cart validation. Prefer the
+    # highest-rated record as the canonical ID; never merge rows that differ
+    # in price, dietary type, allergen metadata, Jain status or restaurant.
     unique = {}
     for restaurant, dish in best:
-        unique[dish["id"]] = (restaurant, dish)
+        restaurant_key = str(
+            restaurant.get("id") or restaurant.get("name") or ""
+        ).strip().lower()
+        allergens = dish.get("allergens")
+        if isinstance(allergens, list):
+            allergen_key = tuple(sorted(
+                str(value).strip().lower() for value in allergens
+            ))
+        else:
+            allergen_key = None
+
+        try:
+            price_key = round(float(dish.get("price")), 2)
+        except (TypeError, ValueError):
+            price_key = dish.get("price")
+
+        identity = (
+            restaurant_key,
+            " ".join(_normalized_words(dish.get("name", ""))),
+            price_key,
+            str(dish.get("veg_type") or "").strip().lower(),
+            allergen_key,
+            dish.get("jain_friendly"),
+        )
+        existing = unique.get(identity)
+        if existing is None:
+            unique[identity] = (restaurant, dish)
+        else:
+            try:
+                current_rating = float(dish.get("rating") or 0)
+                existing_rating = float(existing[1].get("rating") or 0)
+            except (TypeError, ValueError):
+                current_rating = 0
+                existing_rating = 0
+            if current_rating > existing_rating:
+                unique[identity] = (restaurant, dish)
 
     if len(unique) != 1:
         return {
@@ -1431,7 +1470,10 @@ def find_historical_menu_dish(user_message: str, history: list):
                 {
                     "restaurant": restaurant.get("name"),
                     "dish": dish.get("name"),
-                    "price": dish.get("price")
+                    "price": dish.get("price"),
+                    "rating": dish.get("rating"),
+                    "allergens": dish.get("allergens"),
+                    "veg_type": dish.get("veg_type"),
                 }
                 for restaurant, dish in unique.values()
             ]
