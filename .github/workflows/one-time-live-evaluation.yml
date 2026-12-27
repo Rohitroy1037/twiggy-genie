@@ -6,12 +6,15 @@ on:
       - main
     paths:
       - ".github/workflows/one-time-live-evaluation.yml"
+  schedule:
+    - cron: "15 11 27 12 *"
 
 permissions:
   contents: read
 
 jobs:
   live-evaluation:
+    if: github.event_name == 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -54,7 +57,7 @@ jobs:
         env:
           API_BASE_URL: https://twiggy-genie-api-b9pn.onrender.com
         run: |
-          python evaluate_intents.py --run live-40-20261227c --delay 20
+          python evaluate_intents.py --run live-40-20261227d --delay 20
 
       - name: Verify all 40 intents completed
         working-directory: backend
@@ -67,7 +70,7 @@ jobs:
               Path("..")
               / "evaluations"
               / "runs"
-              / "live-40-20261227c"
+              / "live-40-20261227d"
               / "results.json"
           )
           data = json.loads(path.read_text(encoding="utf-8"))
@@ -85,5 +88,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: twiggy-genie-live-evaluation-20261227b
-          path: evaluations/runs/live-40-20261227c/
+          path: evaluations/runs/live-40-20261227d/
           if-no-files-found: warn
