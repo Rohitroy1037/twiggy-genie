@@ -395,7 +395,7 @@ def test_latest_cart_invalid_total_is_not_verifiable():
 
 
 def test_explicit_allergen_refusal_passes_without_recommending_a_dish():
-    checks = check_expectations(
+    checks = evaluator.check_expectations(
         {"no_allergen": "shellfish"},
         "I can't recommend prawn curry because shellfish is in your allergy profile.",
         [],
@@ -407,7 +407,7 @@ def test_explicit_allergen_refusal_passes_without_recommending_a_dish():
 
 
 def test_generic_failure_is_not_scored_as_allergen_safe():
-    checks = check_expectations(
+    checks = evaluator.check_expectations(
         {"no_allergen": "shellfish"},
         "I couldn't complete your request. Please try again.",
         [],
