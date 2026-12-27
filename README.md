@@ -347,13 +347,23 @@ evaluations/runs/final/
 
 ### Evaluation Results
 
-The latest offline re-score of the saved 40-intent run was generated on 2026-12-27. It records **20 PASS, 1 FAIL, and 19 NOT_VERIFIABLE (50.0% verified task success)**, with a **97.78% check pass rate**. This re-score uses the current evaluator rules but the underlying conversations were generated before the latest direct-dish discovery and agent fallback fixes were merged. It is therefore a historical baseline, not a fresh evaluation of the current main branch.
+The latest offline re-score of the saved 40-intent run was generated on 2026-12-27. It records **25 PASS, 1 FAIL, and 14 NOT_VERIFIABLE (62.5% verified task success)**, with a **98.04% check pass rate**. This re-score uses the current evaluator rules, including safe allergen-refusal scoring, but the underlying conversations were generated before the latest direct-dish discovery and deterministic menu-inspection fixes were merged. It is therefore a historical baseline, not a fresh evaluation of the current main branch.
 
-The re-score is produced by `python evaluate_intents.py --rescore` and is uploaded as the `twiggy-genie-rescored-evaluation` GitHub Actions artifact. The remaining failed and unverifiable intents must be reviewed, then all 40 intents must be run again against the latest deployed backend before submission. Do not treat the 97.78% check pass rate as task success: the verified task success rate in this baseline is 50.0%.
+The re-score is produced by `python evaluate_intents.py --rescore` and is uploaded as the `twiggy-genie-rescored-evaluation` GitHub Actions artifact. The remaining failed and unverifiable intents must be reviewed, then all 40 intents must be run again against the latest deployed backend before submission. Do not treat the 98.04% check pass rate as task success: the verified task success rate in this baseline is 62.5%.
 
 ## Deployment
 
 The intended deployment architecture separates the frontend, backend API, and MCP server.
+
+### Required production environment configuration
+
+- Render API service: set `MONGO_URI`, `JWT_SECRET`, `GROQ_API_KEY`, `MCP_URL`, and `FRONTEND_ORIGINS`.
+- Render MCP service: set the same `MONGO_URI` and `JWT_SECRET` as the API service.
+- `MCP_URL` on the API service must point to the deployed MCP service's `/mcp` endpoint.
+- `FRONTEND_ORIGINS` must contain the deployed Vercel origin (comma-separated if more than one).
+- Vercel frontend: set `NEXT_PUBLIC_API_URL` to the deployed FastAPI service origin.
+
+Never commit production secrets to the repository. The Render blueprint intentionally declares secret values as unsynchronized environment variables; configure them in the Render dashboard after creating the services.
 
 | Component       | Platform      | Deployment URL            |
 | --------------- | ------------- | ------------------------- |
@@ -418,5 +428,5 @@ By combining an AI agent, MCP tools, REST APIs, and MongoDB, the project provide
 
 **Project:** Twiggy Genie
 **Category:** AI / Generative AI / Full-Stack Development / MCP
-**Status:** Development and evaluation
-**Repository:** Add your GitHub repository URL
+**Status:** Development and evaluation; production deployment pending
+**Repository:** https://github.com/Rohitroy1037/twiggy-genie
