@@ -961,7 +961,7 @@ def is_menu_recommendation_request(user_message):
         return True
 
     return any(
-        re.search(r"\\b" + re.escape(term.strip()) + r"\\b", message)
+        re.search(r"\b" + re.escape(term.strip()) + r"\b", message)
         for term in food_terms
     )
 
