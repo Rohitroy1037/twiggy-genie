@@ -948,6 +948,13 @@ def build_safe_failure_reply(user_profile, user_message=None):
 
     if labels:
         allergy_text = ", ".join(labels)
+        if user_message and is_menu_recommendation_request(user_message):
+            return (
+                "I couldn't verify any restaurant menu items for this request "
+                f"against your saved {allergy_text} allergy, so I won't guess "
+                "or recommend any unverified dishes. No order has been placed. "
+                "Please try again."
+            )
         return (
             f"I couldn't verify menu items against your saved "
             f"{allergy_text} allergy, so I won't recommend any "
