@@ -1412,6 +1412,17 @@ def find_historical_menu_dish(user_message: str, history: list):
         return {"status": "not_found"}
 
     request_words = set(_normalized_words(user_message))
+
+    # If the user specifies a displayed price (e.g. "₹343" or "Rs 343"),
+    # use it as an exact disambiguator. Do not confuse it with a max budget.
+    requested_price_match = re.search(
+        r"(?:₹|rs\\.?\\s*)(\\d+(?:\\.\\d+)?)",
+        (user_message or "").lower().replace(",", "")
+    )
+    requested_exact_price = (
+        float(requested_price_match.group(1))
+        if requested_price_match else None
+    )
     stop_words = {
         "add", "order", "for", "me", "please", "from", "the", "a", "an",
         "i", "want", "get", "to", "my", "cart", "put", "in"
@@ -1433,6 +1444,14 @@ def find_historical_menu_dish(user_message: str, history: list):
         {"large", "small", "regular", "special"}
     )
     for restaurant, dish in menu_items:
+        if requested_exact_price is not None:
+            try:
+                dish_price = float(dish.get("price"))
+            except (TypeError, ValueError):
+                continue
+            if abs(dish_price - requested_exact_price) > 0.009:
+                continue
+
         dish_words = set(_normalized_words(dish.get("name", "")))
         dish_variants = dish_words.intersection(
             {"large", "small", "regular", "special"}
