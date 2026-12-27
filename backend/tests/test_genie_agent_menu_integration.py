@@ -286,3 +286,16 @@ def test_agent_inspects_discovered_restaurants_when_model_skips_menus(
         json.loads(message["content"]).get("restaurant")
         for message in menu_messages
     )
+
+
+
+def test_direct_dish_terms_enable_menu_and_restaurant_tools():
+    for request in (
+        "prawn curry",
+        "fish fry",
+        "mutton kebab",
+        "chicken biryani for two",
+    ):
+        selected = genie_agent.select_tools(request)
+        assert "search_restaurants" in selected
+        assert "get_menu" in selected
