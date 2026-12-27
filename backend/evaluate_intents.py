@@ -1329,8 +1329,16 @@ async def main():
     parser.add_argument("--ids", help="comma-separated intent ids")
     parser.add_argument("--delay", type=float, default=20,
                         help="seconds between intents (Groq rate limits)")
-    parser.add_argument("--rescore", action="store_true",
-                        help="re-check evaluations/results.json offline")
+    parser.add_argument(
+        "--rescore",
+        action="store_true",
+        help="re-check a saved evaluation offline without API calls"
+    )
+    parser.add_argument(
+        "--source",
+        default=str(EVALUATIONS_DIR / "runs" / "final" / "results.json"),
+        help="JSON results file to rescore (default: latest final run)"
+    )
     options = parser.parse_args()
 
     with open(INTENTS_FILE, "r", encoding="utf-8") as file:
@@ -1338,8 +1346,17 @@ async def main():
 
     if options.rescore:
 
+        source_path = Path(options.source)
+        if not source_path.is_absolute():
+            source_path = PROJECT_DIR / source_path
+
+        if not source_path.is_file():
+            raise FileNotFoundError(
+                f"Evaluation results file not found: {source_path}"
+            )
+
         use_run_folder("rescored")
-        rescore(EVALUATIONS_DIR / "results.json", all_intents)
+        rescore(source_path, all_intents)
         return
 
     use_run_folder(options.run)
