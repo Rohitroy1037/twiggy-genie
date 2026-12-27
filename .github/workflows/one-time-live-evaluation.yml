@@ -87,6 +87,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: twiggy-genie-live-evaluation-20261227b
+          name: twiggy-genie-live-evaluation-20261227d
           path: evaluations/runs/live-40-20261227d/
           if-no-files-found: warn
