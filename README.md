@@ -347,9 +347,9 @@ evaluations/runs/final/
 
 ### Evaluation Results
 
-The latest committed strict-rescoring snapshot is dated 2026-12-24 and records **5 PASS, 34 FAIL, and 1 NOT_VERIFIABLE out of 40 intents (12.5% task success)**. It is a historical snapshot from before the latest order-security and simulator changes; it must be rerun against the current code before submission. The report is available at [`evaluations/runs/rescored/report.md`](evaluations/runs/rescored/report.md).
+The latest offline re-score of the saved 40-intent run was generated on 2026-12-27. It records **20 PASS, 1 FAIL, and 19 NOT_VERIFIABLE (50.0% verified task success)**, with a **97.78% check pass rate**. This re-score uses the current evaluator rules but the underlying conversations were generated before the latest direct-dish discovery and agent fallback fixes were merged. It is therefore a historical baseline, not a fresh evaluation of the current main branch.
 
-The report records an average of 0.07 tool calls and zero measured token usage, so its tool-call, latency, and cost figures should not be treated as representative of a successful end-to-end run. Do not claim a final evaluation pass until a fresh run is completed.
+The re-score is produced by `python evaluate_intents.py --rescore` and is uploaded as the `twiggy-genie-rescored-evaluation` GitHub Actions artifact. The remaining failed and unverifiable intents must be reviewed, then all 40 intents must be run again against the latest deployed backend before submission. Do not treat the 97.78% check pass rate as task success: the verified task success rate in this baseline is 50.0%.
 
 ## Deployment
 
@@ -396,6 +396,8 @@ Before submitting or deploying the project, verify each item against the current
 - [x] Local offline API and MCP assertions passed on the current code.
 - [x] Exactly eight MCP tools are registered; high-value confirmation remains an internal authenticated service.
 - [x] Email/password signup and login endpoints are implemented with password hashing.
+- [x] Evaluator, Genie safety, menu-integration, and agent fallback regression tests pass in GitHub Actions.
+- [x] Offline re-scoring of the latest saved 40-intent run is automated in GitHub Actions.
 - [ ] Verify production environment variables and secret handling.
 - [ ] Verify the deployed FastAPI health endpoint.
 - [ ] Verify remote MCP authentication and execute all eight tools.
