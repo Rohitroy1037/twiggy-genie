@@ -83,6 +83,13 @@ jobs:
               )
           PY
 
+      - name: Run live MCP order lifecycle smoke test
+        working-directory: backend
+        env:
+          API_BASE_URL: https://twiggy-genie-api-b9pn.onrender.com
+          MCP_URL: https://twiggy-genie-mcp-tk32.onrender.com/mcp
+        run: python live_order_smoke.py
+
       - name: Upload live evaluation report
         if: always()
         uses: actions/upload-artifact@v4
