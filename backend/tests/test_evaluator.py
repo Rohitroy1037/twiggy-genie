@@ -391,3 +391,28 @@ def test_latest_cart_invalid_total_is_not_verifiable():
     )
 
     assert checks["max_total"] == "NOT_VERIFIABLE"
+
+
+
+def test_explicit_allergen_refusal_passes_without_recommending_a_dish():
+    checks = evaluator.check_expectations(
+        {"no_allergen": "shellfish"},
+        "I can't recommend prawn curry because shellfish is in your allergy profile.",
+        [],
+        [],
+        {"diet": "nonveg", "allergens": ["shellfish"]},
+    )
+
+    assert checks["no_allergen"] == "PASS"
+
+
+def test_generic_failure_is_not_scored_as_allergen_safe():
+    checks = evaluator.check_expectations(
+        {"no_allergen": "shellfish"},
+        "I couldn't complete your request. Please try again.",
+        [],
+        [],
+        {"diet": "nonveg", "allergens": ["shellfish"]},
+    )
+
+    assert checks["no_allergen"] == "NOT_VERIFIABLE"

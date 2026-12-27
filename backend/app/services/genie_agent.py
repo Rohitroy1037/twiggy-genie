@@ -248,7 +248,12 @@ def select_tools(user_message: str):
         "near me", "nearby", "cuisine", "food", "dish", "dishes",
         "meal", "lunch", "dinner", "breakfast", "snack", "dessert",
         "biryani", "pizza", "burger", "paneer", "chicken", "rice",
-        "noodles", "spicy", "vegetarian", "vegan", "jain",
+        "noodles", "mutton", "lamb", "fish", "prawn", "shrimp",
+        "egg", "tofu", "dal", "pasta", "sandwich", "wrap", "roll",
+        "thali", "curry", "kebab", "tikka", "dosa", "idli",
+        "paratha", "naan", "roti", "samosa", "momos", "salad",
+        "soup", "cake", "ice cream", "coffee", "tea",
+        "spicy", "vegetarian", "vegan", "jain",
         "eggetarian", "nonveg", "non-veg", "peanut", "allergy",
         "allergic", "under ", "within ", "deliver", "arrives",
         "order something", "something to eat", "something nice",
@@ -1069,6 +1074,136 @@ def get_groq_tools(tools_result, selected_tools):
     return groq_tools
 
 
+async def inspect_unchecked_restaurant_menus(
+    session,
+    messages,
+    turn_start,
+    user_message,
+    selected_tools,
+    max_restaurants=3
+):
+    """
+    Deterministically inspect menus already discovered in this turn.
+
+    This fallback runs only for food/menu requests and only uses restaurant
+    IDs returned by search_restaurants. It never invents a restaurant or
+    bypasses the user's explicit diet, allergen, or price filters.
+    """
+    if (
+        "get_menu" not in selected_tools
+        or not is_menu_recommendation_request(user_message)
+    ):
+        return
+
+    tool_names_by_id = {}
+    restaurant_ids = []
+    seen_restaurant_ids = set()
+    checked_menu_ids = set()
+
+    for message in messages[turn_start:]:
+        if message.get("role") == "assistant":
+            for tool_call in message.get("tool_calls", []):
+                function = tool_call.get("function", {})
+                tool_names_by_id[tool_call.get("id")] = function.get("name")
+            continue
+
+        if message.get("role") != "tool":
+            continue
+
+        tool_name = tool_names_by_id.get(message.get("tool_call_id"))
+        try:
+            result = json.loads(message.get("content") or "{}")
+        except (json.JSONDecodeError, TypeError):
+            continue
+
+        if not isinstance(result, dict):
+            continue
+
+        if tool_name == "search_restaurants":
+            restaurants = result.get("restaurants")
+            if not isinstance(restaurants, list):
+                continue
+
+            for restaurant in restaurants:
+                if not isinstance(restaurant, dict):
+                    continue
+                restaurant_id = restaurant.get("id")
+                if not restaurant_id:
+                    continue
+                restaurant_id = str(restaurant_id)
+                if restaurant_id not in seen_restaurant_ids:
+                    seen_restaurant_ids.add(restaurant_id)
+                    restaurant_ids.append(restaurant_id)
+
+        elif tool_name == "get_menu":
+            restaurant = result.get("restaurant")
+            if isinstance(restaurant, dict) and restaurant.get("id"):
+                checked_menu_ids.add(str(restaurant["id"]))
+
+    remaining = max(0, max_restaurants - len(checked_menu_ids))
+    if remaining == 0:
+        return
+
+    inspected = 0
+    for restaurant_id in restaurant_ids:
+        if restaurant_id in checked_menu_ids:
+            continue
+        if inspected >= remaining:
+            break
+
+        arguments = apply_explicit_menu_filters(
+            "get_menu",
+            {"restaurant_id": restaurant_id},
+            user_message
+        )
+        tool_call_id = str(uuid.uuid4())
+
+        messages.append({
+            "role": "assistant",
+            "content": None,
+            "tool_calls": [{
+                "id": tool_call_id,
+                "type": "function",
+                "function": {
+                    "name": "get_menu",
+                    "arguments": json.dumps(
+                        arguments,
+                        ensure_ascii=False
+                    )
+                }
+            }]
+        })
+
+        try:
+            tool_result = await session.call_tool(
+                "get_menu",
+                arguments
+            )
+            result_text = get_tool_result_text(tool_result)
+            if tool_result.isError:
+                result_text = "Tool execution failed: " + result_text
+            else:
+                result_text = compact_tool_result(
+                    "get_menu",
+                    result_text
+                )
+        except Exception as error:
+            logger.exception(
+                "Automatic verified menu inspection failed for %s",
+                restaurant_id
+            )
+            result_text = json.dumps({"error": str(error)})
+
+        messages.append({
+            "role": "tool",
+            "tool_call_id": tool_call_id,
+            "content": result_text
+        })
+
+        checked_menu_ids.add(restaurant_id)
+        inspected += 1
+
+
 async def run_genie_agent(
     user_message: str,
     jwt_token: str,
@@ -1344,6 +1479,13 @@ async def run_genie_agent(
                             if attempt < 2:
                                 continue
 
+                            await inspect_unchecked_restaurant_menus(
+                                session,
+                                messages,
+                                current_turn_start,
+                                user_message,
+                                selected_tools
+                            )
                             verified_reply = (
                                 build_verified_menu_reply(
                                     messages[current_turn_start:],
@@ -1367,7 +1509,15 @@ async def run_genie_agent(
                                 "usage": usage
                             }
 
-                        # Deterministic menu response validation.
+                        # Deterministic menu response validation. Inspect
+                        # any discovered restaurants the model did not open.
+                        await inspect_unchecked_restaurant_menus(
+                            session,
+                            messages,
+                            current_turn_start,
+                            user_message,
+                            selected_tools
+                        )
                         if is_menu_recommendation_request(user_message):
                             verified_reply = build_verified_menu_reply(
                                 messages[current_turn_start:],
@@ -1523,8 +1673,15 @@ async def run_genie_agent(
                         })
 
                 # Preserve verified menu data if the model exhausts
-                # its tool iterations. Never replace real menu results
-                # with a generic tool-limit message.
+                # its tool iterations. Inspect discovered restaurants that
+                # were not opened by the model before constructing the reply.
+                await inspect_unchecked_restaurant_menus(
+                    session,
+                    messages,
+                    current_turn_start,
+                    user_message,
+                    selected_tools
+                )
                 verified_reply = (
                     build_verified_menu_reply(
                         messages[current_turn_start:],
