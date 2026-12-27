@@ -1,10 +1,13 @@
 import json
+import asyncio
+from types import SimpleNamespace
 
 from app.services.genie_agent import (
     is_menu_recommendation_request,
     is_menu_dish_allowed_for_profile,
     build_verified_menu_reply,
     build_safe_failure_reply,
+    create_completion_with_fallback,
 )
 
 
@@ -120,3 +123,81 @@ def test_invalid_allergen_information_is_rejected():
     dish["allergens"] = None
 
     assert not is_menu_dish_allowed_for_profile(dish, PROFILE)
+
+
+
+class FakeRateLimitError(Exception):
+    status_code = 429
+
+    def __init__(self, retry_after="30"):
+        super().__init__(f"rate limit; retry in {retry_after}")
+        self.response = SimpleNamespace(
+            status_code=429,
+            headers={"retry-after": retry_after},
+        )
+
+
+class FakeCompletionClient:
+    def __init__(self, outcomes):
+        self.outcomes = list(outcomes)
+        self.models = []
+        self.chat = SimpleNamespace(
+            completions=SimpleNamespace(create=self.create)
+        )
+
+    async def create(self, **kwargs):
+        self.models.append(kwargs["model"])
+        outcome = self.outcomes.pop(0)
+        if isinstance(outcome, Exception):
+            raise outcome
+        return outcome
+
+
+def test_groq_model_fallback_uses_next_model_after_429(monkeypatch):
+    monkeypatch.setattr(genie_agent, "MODEL_NAME", "primary-model")
+    monkeypatch.setattr(
+        genie_agent,
+        "MODEL_FALLBACKS",
+        ["backup-model", "third-model"],
+    )
+    monkeypatch.setattr(genie_agent, "_MODEL_COOLDOWNS", {})
+    monkeypatch.setattr(genie_agent, "_MODEL_RATE_LIMIT_ERRORS", {})
+
+    expected = object()
+    client = FakeCompletionClient([
+        FakeRateLimitError("30"),
+        expected,
+    ])
+
+    result = asyncio.run(
+        create_completion_with_fallback(
+            client,
+            {"messages": [{"role": "user", "content": "hello"}]},
+        )
+    )
+
+    assert result is expected
+    assert client.models == ["primary-model", "backup-model"]
+    assert "primary-model" in genie_agent._MODEL_COOLDOWNS
+
+
+def test_groq_fallback_does_not_retry_non_rate_limit_errors(monkeypatch):
+    monkeypatch.setattr(genie_agent, "MODEL_NAME", "primary-model")
+    monkeypatch.setattr(genie_agent, "MODEL_FALLBACKS", ["backup-model"])
+    monkeypatch.setattr(genie_agent, "_MODEL_COOLDOWNS", {})
+    monkeypatch.setattr(genie_agent, "_MODEL_RATE_LIMIT_ERRORS", {})
+
+    client = FakeCompletionClient([ValueError("invalid request")])
+
+    try:
+        asyncio.run(
+            create_completion_with_fallback(
+                client,
+                {"messages": [{"role": "user", "content": "hello"}]},
+            )
+        )
+        assert False, "Expected the original non-rate-limit error."
+    except ValueError as error:
+        assert str(error) == "invalid request"
+
+    assert client.models == ["primary-model"]
