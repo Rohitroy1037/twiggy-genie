@@ -191,3 +191,98 @@ def test_agent_recommends_only_verified_allergen_compatible_dishes(
     assert "cross-contamination" in reply.lower()
     assert fake_groq.call_count == 2
     assert fake_groq.closed is True
+
+
+
+def test_agent_inspects_discovered_restaurants_when_model_skips_menus(
+    monkeypatch,
+):
+    searched = [{
+        "id": "R101",
+        "name": "Verified Restaurant One",
+    }, {
+        "id": "R102",
+        "name": "Verified Restaurant Two",
+    }]
+    called_restaurants = []
+
+    class SearchOnlySession:
+        async def call_tool(self, name, arguments):
+            assert name == "get_menu"
+            called_restaurants.append(arguments["restaurant_id"])
+            restaurant_id = arguments["restaurant_id"]
+            return SimpleNamespace(
+                isError=False,
+                payload=json.dumps({
+                    "restaurant": {
+                        "id": restaurant_id,
+                        "name": f"Restaurant {restaurant_id}",
+                    },
+                    "dishes": [{
+                        "id": f"DISH_{restaurant_id}",
+                        "restaurant_id": restaurant_id,
+                        "name": f"Verified Dish {restaurant_id}",
+                        "price": 120,
+                        "rating": 4.5,
+                        "veg_type": "veg",
+                        "allergens": ["dairy"],
+                    }],
+                }),
+            )
+
+    monkeypatch.setattr(
+        genie_agent,
+        "get_tool_result_text",
+        lambda result: result.payload,
+    )
+    monkeypatch.setattr(
+        genie_agent,
+        "compact_tool_result",
+        lambda name, content: content,
+    )
+
+    search_call_id = "search_call_1"
+    messages = [
+        {
+            "role": "user",
+            "content": "recommend vegetarian dinner",
+        },
+        {
+            "role": "assistant",
+            "tool_calls": [{
+                "id": search_call_id,
+                "type": "function",
+                "function": {
+                    "name": "search_restaurants",
+                    "arguments": "{}",
+                },
+            }],
+        },
+        {
+            "role": "tool",
+            "tool_call_id": search_call_id,
+            "content": json.dumps({"restaurants": searched}),
+        },
+    ]
+
+    asyncio.run(
+        genie_agent.inspect_unchecked_restaurant_menus(
+            SearchOnlySession(),
+            messages,
+            0,
+            "recommend vegetarian dinner",
+            {"search_restaurants", "get_menu"},
+        )
+    )
+
+    assert called_restaurants == ["R101", "R102"]
+    menu_messages = [
+        message for message in messages
+        if message.get("role") == "tool"
+        and message.get("tool_call_id") != search_call_id
+    ]
+    assert len(menu_messages) == 2
+    assert all(
+        json.loads(message["content"]).get("restaurant")
+        for message in menu_messages
+    )
